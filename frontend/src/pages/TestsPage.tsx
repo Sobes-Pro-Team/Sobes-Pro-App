@@ -1,22 +1,27 @@
 import { useEffect, useState } from "react";
+import { getMyRating, type MyRating } from "../api/ratings";
 import {
   answerTest,
   finishTest,
   getTestLanguages,
-  getTestStats,
   startTest,
   type TestAnswer,
   type TestAttempt,
   type TestLanguage,
   type TestResult,
 } from "../api/tests";
+import { AnswerSheet } from "../features/tests/AnswerSheet";
+import { LeagueBadge } from "../features/tests/LeagueBadge";
+import { PointsPill } from "../features/tests/PointsPill";
+import { RatingChips } from "../features/tests/RatingChips";
+import { ResultPointsCard } from "../features/tests/ResultPointsCard";
 
 type Screen = "start" | "quiz" | "result" | "review";
 
 export function TestsPage() {
   const [languages, setLanguages] = useState<TestLanguage[]>([]);
   const [selectedLanguage, setSelectedLanguage] = useState<string>("python");
-  const [completedTestsCount, setCompletedTestsCount] = useState(0);
+  const [rating, setRating] = useState<MyRating | null>(null);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -24,15 +29,14 @@ export function TestsPage() {
   const [error, setError] = useState("");
 
   const [attempt, setAttempt] = useState<TestAttempt | null>(null);
+  const [attemptPoints, setAttemptPoints] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [answer, setAnswer] = useState<TestAnswer | null>(null);
   const [result, setResult] = useState<TestResult | null>(null);
 
   const currentQuestion = attempt?.questions[currentIndex];
-  const lives = attempt?.lives ?? 0;
   const isChecked = answer !== null;
-  const isGameOver = lives === 0;
   const isLastQuestion = attempt
     ? currentIndex + 1 === attempt.questions.length
     : false;
@@ -40,18 +44,20 @@ export function TestsPage() {
     languages.find((language) => language.slug === selectedLanguage)?.title ??
     selectedLanguage;
   const wrongQuestions = result?.wrong_questions ?? [];
+  const dailyGoal = rating?.daily_goal ?? 10;
+  const testsToday = Math.min(rating?.tests_today ?? 0, dailyGoal);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        const [languageData, stats] = await Promise.all([
+        const [languageData, ratingData] = await Promise.all([
           getTestLanguages(),
-          getTestStats(),
+          getMyRating().catch(() => null),
         ]);
         if (cancelled) return;
         setLanguages(languageData);
-        setCompletedTestsCount(stats.completed_count);
+        setRating(ratingData);
         if (languageData.length) {
           setSelectedLanguage(languageData[0].slug);
         }
@@ -71,6 +77,19 @@ export function TestsPage() {
     };
   }, []);
 
+  async function refreshSummary() {
+    try {
+      const [ratingData, languageData] = await Promise.all([
+        getMyRating(),
+        getTestLanguages(),
+      ]);
+      setRating(ratingData);
+      setLanguages(languageData);
+    } catch {
+      // the result screen still works with the data it already has
+    }
+  }
+
   async function handleStart() {
     if (starting) return;
     setStarting(true);
@@ -78,6 +97,7 @@ export function TestsPage() {
     try {
       const nextAttempt = await startTest(selectedLanguage);
       setAttempt(nextAttempt);
+      setAttemptPoints(0);
       setCurrentIndex(0);
       setSelectedOption(null);
       setAnswer(null);
@@ -105,12 +125,12 @@ export function TestsPage() {
         selectedOption,
       );
       setAnswer(nextAnswer);
-      setAttempt((prev) =>
-        prev ? { ...prev, lives: nextAnswer.lives } : prev,
-      );
+      setAttemptPoints(nextAnswer.attempt_points);
     } catch (checkError) {
       setError(
-        checkError instanceof Error ? checkError.message : "Не удалось проверить ответ",
+        checkError instanceof Error
+          ? checkError.message
+          : "Не удалось проверить ответ",
       );
     } finally {
       setChecking(false);
@@ -120,16 +140,14 @@ export function TestsPage() {
   async function handleNext() {
     if (!attempt || checking) return;
 
-    if (isGameOver || isLastQuestion) {
+    if (isLastQuestion) {
       setChecking(true);
       setError("");
       try {
         const nextResult = await finishTest(attempt.attempt_id);
         setResult(nextResult);
         setScreen("result");
-        void getTestStats()
-          .then((stats) => setCompletedTestsCount(stats.completed_count))
-          .catch(() => undefined);
+        void refreshSummary();
       } catch (finishError) {
         setError(
           finishError instanceof Error
@@ -148,87 +166,99 @@ export function TestsPage() {
   }
 
   return (
-    <div className="mt-10 mx-auto w-full max-w-xl grid gap-4 p-4">
+    <div className="mt-6 mx-auto w-full max-w-xl grid gap-4 p-4">
       {error ? <p className="m-0 text-sm text-danger">{error}</p> : null}
 
       {screen === "start" && (
-        <div className="grid gap-5 bg-[#70BFA1] p-6 rounded-3xl text-white shadow-lg">
-          <div className="grid gap-1">
-            <span className="text-xs opacity-80 uppercase tracking-wider">
-              Development · Junior
-            </span>
-            <h2 className="m-0 text-2xl font-bold">Случайный тест дня</h2>
-            <p className="m-0 text-sm opacity-90">
-              10 вопросов · около 3 минут
-            </p>
-          </div>
+        <div className="grid gap-4">
+          <RatingChips rating={rating} />
 
-          <div className="grid gap-1.5">
-            <div className="flex justify-between text-xs opacity-90 font-medium">
-              <span>Цель на день</span>
-              <span>{Math.min(completedTestsCount, 5)}/5</span>
-            </div>
-            <div className="h-2 w-full bg-black/20 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-white rounded-full transition-all duration-500 ease-out"
-                style={{
-                  width: `${Math.min((completedTestsCount / 5) * 100, 100)}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          <section className="grid gap-3 pt-2">
-            <span className="text-sm font-semibold opacity-90">
-              Выбери язык
-            </span>
-            <div className="grid gap-2.5">
-              {languages.map((lang) => {
-                const active = selectedLanguage === lang.slug;
-                return (
-                  <button
-                    key={lang.slug}
-                    type="button"
-                    className={`w-full flex items-center justify-between p-4 rounded-2xl transition-all cursor-pointer border-0 shadow-sm ${
-                      active
-                        ? "bg-white text-ink font-semibold"
-                        : "bg-emerald-700/60 text-white hover:bg-emerald-700/80"
-                    }`}
-                    onClick={() => setSelectedLanguage(lang.slug)}>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xl">{lang.icon}</span>
-                      <div className="text-left">
-                        <div className="text-base font-bold">{lang.title}</div>
-                        <div className="text-xs opacity-70">
-                          {lang.tests_count} тестов
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        active
-                          ? "border-ink bg-ink text-white"
-                          : "border-white/60"
-                      }`}>
-                      {active && (
-                        <div className="w-2 h-2 rounded-full bg-white" />
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-              {!languages.length && !loading ? (
+          <div className="grid min-h-[560px] content-between gap-6 rounded-3xl bg-[#70BFA1] p-6 text-white shadow-lg">
+            <div className="grid gap-4">
+              <div className="grid gap-1">
+                <span className="text-xs font-medium tracking-wide opacity-80">
+                  Development · Junior
+                </span>
+                <h2 className="m-0 text-3xl font-extrabold tracking-tight">
+                  Тест дня
+                </h2>
                 <p className="m-0 text-sm opacity-90">
-                  Тесты пока не загружены.
+                  10 вопросов · около 3 минут · до +30 баллов
                 </p>
-              ) : null}
-            </div>
-          </section>
+              </div>
 
-          <div className="pt-2">
+              <div className="grid gap-1.5">
+                <div className="flex justify-between text-xs font-medium opacity-90">
+                  <span>Цель на день</span>
+                  <span>
+                    {testsToday} / {dailyGoal}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-white/40">
+                  <div
+                    className="h-full rounded-full bg-white transition-all duration-500 ease-out"
+                    style={{
+                      width: `${Math.min((testsToday / dailyGoal) * 100, 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <section className="grid gap-3 pt-1">
+                <span className="text-sm font-semibold opacity-90">
+                  Выбери язык
+                </span>
+                <div className="grid gap-2.5">
+                  {languages.map((lang) => {
+                    const active = selectedLanguage === lang.slug;
+                    const subtitle = lang.attempts_count
+                      ? `Лучший: ${lang.best_correct}/${lang.best_total}`
+                      : "Новый";
+                    return (
+                      <button
+                        key={lang.slug}
+                        type="button"
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-2xl border-0 p-4 text-left shadow-sm transition-all ${
+                          active
+                            ? "bg-white font-semibold text-ink"
+                            : "bg-[#86C8AF] text-white hover:bg-[#7CC0A6]"
+                        }`}
+                        onClick={() => setSelectedLanguage(lang.slug)}>
+                        <div className="flex items-center gap-3">
+                          <span className="text-xl">{lang.icon}</span>
+                          <div>
+                            <div className="text-base font-bold">{lang.title}</div>
+                            <div
+                              className={`text-xs ${
+                                active ? "text-muted" : "text-white/75"
+                              }`}>
+                              {subtitle}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${
+                            active ? "border-ink bg-ink" : "border-white/70"
+                          }`}>
+                          {active ? (
+                            <span className="h-2 w-2 rounded-full bg-white" />
+                          ) : null}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {!languages.length && !loading ? (
+                    <p className="m-0 text-sm opacity-90">
+                      Тесты пока не загружены.
+                    </p>
+                  ) : null}
+                </div>
+              </section>
+            </div>
+
             <button
               type="button"
-              className="w-full py-4 rounded-2xl bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-center transition-all shadow-md cursor-pointer border-0"
+              className="w-full cursor-pointer rounded-full border-0 bg-white py-4 text-base font-bold text-ink shadow-md transition-all hover:bg-[#F4FBF8] disabled:cursor-not-allowed disabled:opacity-50"
               onClick={() => void handleStart()}
               disabled={loading || starting || !languages.length}>
               {starting ? "Загружаю тест…" : `Начать тест · ${languageTitle}`}
@@ -238,69 +268,79 @@ export function TestsPage() {
       )}
 
       {screen === "quiz" && currentQuestion && attempt && (
-        <div className="relative flex flex-col justify-between min-h-[580px] bg-[#f5f3ef] p-6 rounded-3xl text-ink shadow-md overflow-hidden">
+        <div className="relative flex min-h-[560px] flex-col rounded-3xl bg-white p-6 text-ink shadow-md">
           <div>
-            <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="mb-5 flex items-center gap-3">
               <button
                 type="button"
-                className="text-xl font-bold text-ink/60 hover:text-ink cursor-pointer border-0 bg-transparent p-0"
+                aria-label="Закрыть тест"
+                className="cursor-pointer border-0 bg-transparent p-0 text-xl font-bold text-ink/60 transition-colors hover:text-ink"
                 onClick={() => setScreen("start")}>
                 ✕
               </button>
 
-              <div className="flex-1 h-2.5 bg-[#ede9e2] rounded-full overflow-hidden mx-2">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#EDE9E2]">
                 <div
-                  className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                  className="h-full rounded-full bg-[#70BFA1] transition-all duration-300"
                   style={{
                     width: `${((currentIndex + 1) / attempt.questions.length) * 100}%`,
                   }}
                 />
               </div>
 
-              <span className="text-sm font-bold text-orange-500 flex items-center gap-1">
-                ♥ {lives}
-              </span>
+              <PointsPill points={attemptPoints} />
             </div>
 
-            <div className="text-xs text-muted mb-1 font-medium">
-              Вопрос {currentIndex + 1} из {attempt.questions.length}
+            <div className="mb-1 text-xs font-medium text-muted">
+              Вопрос {currentIndex + 1} из {attempt.questions.length} ·{" "}
+              {languageTitle}
             </div>
 
-            <h3 className="m-0 text-xl font-bold mb-6 text-ink">
+            <h3 className="m-0 mb-6 text-xl font-bold text-ink">
               {currentQuestion.question}
             </h3>
 
             <div className="grid gap-3">
-              {currentQuestion.options.map((opt, idx) => {
-                const isSelected = selectedOption === idx;
-                const isCorrect = isChecked && answer?.correct_index === idx;
+              {currentQuestion.options.map((option, index) => {
+                const isSelected = selectedOption === index;
+                const isCorrectOption =
+                  isChecked && answer?.correct_index === index;
+                const isWrongSelection =
+                  isChecked && isSelected && !answer?.is_correct;
 
                 let itemStyle =
-                  "bg-white text-ink border-2 border-transparent shadow-sm hover:border-[#ede9e2]";
-
-                if (isSelected && !isChecked) {
+                  "border-[#E3DFD6] bg-white text-ink";
+                if (!isChecked && isSelected) {
                   itemStyle =
-                    "bg-white text-ink border-2 border-emerald-500 font-medium shadow-sm";
-                }
-
-                if (isChecked) {
-                  if (isCorrect) {
-                    itemStyle =
-                      "bg-[#bde8d3] text-ink border-2 border-[#81d4ad] font-semibold";
-                  } else if (isSelected) {
-                    itemStyle =
-                      "bg-[#ffd3cc] text-ink border-2 border-[#ff9180] font-semibold";
-                  }
+                    "border-[#1B7F61] bg-[#F7FCFA] font-semibold text-ink";
+                } else if (isCorrectOption) {
+                  itemStyle =
+                    "border-[#1B7F61] bg-[#EAF6F1] font-semibold text-[#145C46]";
+                } else if (isWrongSelection) {
+                  itemStyle =
+                    "border-[#E8A07A] bg-[#FFF0E6] font-semibold text-[#8A4B2A]";
+                } else if (isChecked) {
+                  itemStyle = "border-[#E3DFD6] bg-white text-muted";
                 }
 
                 return (
                   <button
-                    key={idx}
+                    key={index}
                     type="button"
                     disabled={isChecked}
-                    onClick={() => setSelectedOption(idx)}
-                    className={`w-full p-4 rounded-2xl text-left text-base transition-all cursor-pointer ${itemStyle}`}>
-                    {opt}
+                    onClick={() => setSelectedOption(index)}
+                    className={`flex w-full cursor-pointer items-center gap-2 rounded-2xl border-2 px-4 py-4 text-left text-base transition-all disabled:cursor-default ${itemStyle}`}>
+                    {isCorrectOption ? (
+                      <span aria-hidden className="text-[#1B7F61]">
+                        ✓
+                      </span>
+                    ) : null}
+                    {isWrongSelection ? (
+                      <span aria-hidden className="text-[#C2410C]">
+                        ✕
+                      </span>
+                    ) : null}
+                    <span>{option}</span>
                   </button>
                 );
               })}
@@ -311,123 +351,102 @@ export function TestsPage() {
             {!isChecked ? (
               <button
                 type="button"
-                className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-center transition-all shadow-md cursor-pointer border-0"
+                className="w-full cursor-pointer rounded-2xl border-0 bg-[#1B7F61] py-4 font-bold text-white shadow-md transition-colors hover:bg-[#166A51] disabled:cursor-not-allowed disabled:opacity-50"
                 disabled={selectedOption === null || checking}
                 onClick={() => void handleCheck()}>
                 {checking ? "Проверяю…" : "Проверить"}
               </button>
             ) : (
-              <div
-                className={`-mx-6 -mb-6 p-6 rounded-b-3xl grid gap-3 transition-all ${
-                  answer?.is_correct ? "bg-[#bde8d3]" : "bg-[#ffd3cc]"
-                }`}>
-                <div>
-                  <h4
-                    className={`m-0 text-lg font-bold ${
-                      answer?.is_correct ? "text-emerald-900" : "text-red-900"
-                    }`}>
-                    {answer?.is_correct ? "Верно!" : "Почти!"}
-                  </h4>
-                  <p
-                    className={`m-0 text-sm mt-0.5 ${
-                      answer?.is_correct ? "text-emerald-800" : "text-red-800"
-                    }`}>
-                    {answer?.is_correct ? (
-                      "Так держать."
-                    ) : (
-                      <>
-                        Правильный ответ:{" "}
-                        <strong>{answer?.correct_option}</strong>. Запомним и
-                        вернёмся.
-                      </>
-                    )}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className={`w-full py-4 rounded-2xl font-bold text-center text-white transition-all shadow-md cursor-pointer border-0 ${
-                    answer?.is_correct
-                      ? "bg-emerald-500 hover:bg-emerald-600"
-                      : "bg-orange-500 hover:bg-orange-600"
-                  }`}
-                  disabled={checking}
-                  onClick={() => void handleNext()}>
-                  {checking
-                    ? "Завершаю…"
-                    : isGameOver
-                      ? "Завершить"
-                      : isLastQuestion
-                        ? "Посмотреть результат"
-                        : "Дальше"}
-                </button>
-              </div>
+              <AnswerSheet
+                isCorrect={answer?.is_correct ?? false}
+                points={answer?.points ?? 0}
+                correctStreak={answer?.correct_streak ?? 0}
+                correctOption={answer?.correct_option ?? ""}
+                isLastQuestion={isLastQuestion}
+                busy={checking}
+                onNext={() => void handleNext()}
+              />
             )}
           </div>
         </div>
       )}
 
       {screen === "result" && result && (
-        <div className="relative flex flex-col justify-between min-h-[580px] bg-[#f5f3ef] p-6 rounded-3xl text-ink shadow-md text-center">
-          <div className="pt-6">
-            <span className="text-xs uppercase tracking-wider text-muted font-medium">
+        <div className="flex min-h-[560px] flex-col justify-between rounded-3xl bg-white p-6 text-center text-ink shadow-md">
+          <div className="grid gap-3 pt-2">
+            <span className="text-xs font-medium tracking-wide text-muted">
               {result.language_title} · Junior
             </span>
 
-            <div className="text-6xl font-bold text-emerald-600 my-4 tracking-tight">
-              {result.correct_count}/{result.total}
+            <div className="text-6xl font-extrabold tracking-tight text-[#1B7F61]">
+              {result.correct_count}
+              <span>/{result.total}</span>
             </div>
 
-            <h3 className="m-0 text-xl font-bold text-ink mb-2">
-              {result.correct_count >= result.total * 0.7
-                ? "Уверенный результат. Навыки соответствуют ожиданиям."
-                : "Требуется дополнительная подготовка по ряду тем."}
+            <h3 className="m-0 mb-1 text-xl font-bold text-ink">
+              {result.correct_count / result.total >= 0.7
+                ? "Отлично! Так держать 💪"
+                : result.correct_count / result.total >= 0.5
+                  ? "Хороший старт, есть что подтянуть"
+                  : "Нужно ещё немного практики"}
             </h3>
 
-            <p className="m-0 text-sm text-muted">Остаток жизней: ♥ {result.lives}</p>
+            <ResultPointsCard
+              pointsEarned={result.points_earned}
+              breakdown={result.points_breakdown}
+            />
+
+            <LeagueBadge
+              league={result.league}
+              rank={result.league_rank}
+              delta={result.rank_delta}
+            />
           </div>
 
-          <div className="grid gap-3 pb-4">
-            <button
-              type="button"
-              className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-center transition-all shadow-md cursor-pointer border-0"
-              onClick={() => void handleStart()}>
-              Пройти тест ещё раз
-            </button>
-
+          <div className="grid gap-3 pb-2">
             {wrongQuestions.length > 0 ? (
               <button
                 type="button"
-                className="w-full py-4 rounded-2xl bg-transparent hover:bg-black/5 text-ink font-bold text-center transition-all cursor-pointer border-2 border-ink"
+                className="w-full cursor-pointer rounded-2xl border-0 bg-[#1B7F61] py-4 font-bold text-white shadow-md transition-colors hover:bg-[#166A51]"
                 onClick={() => setScreen("review")}>
                 Разобрать ошибки ({wrongQuestions.length})
               </button>
             ) : null}
 
-            <div className="pt-2">
-              <button
-                type="button"
-                className="text-sm font-medium text-muted hover:text-ink transition-colors cursor-pointer border-0 bg-transparent"
-                onClick={() => setScreen("start")}>
-                На главную
-              </button>
-            </div>
+            <button
+              type="button"
+              className="w-full cursor-pointer rounded-2xl border-2 border-ink bg-transparent py-4 font-bold text-ink transition-colors hover:bg-black/5"
+              onClick={() => void handleStart()}>
+              Пройти ещё раз
+            </button>
+
+            <button
+              type="button"
+              className="cursor-pointer border-0 bg-transparent pt-1 text-sm font-semibold text-[#1B7F61] transition-colors hover:text-[#145C46]"
+              onClick={() => setScreen("start")}>
+              На главную
+            </button>
+
+            <p className="m-0 text-xs text-muted">
+              ⭐ Разбор ошибок с AI — в{" "}
+              <strong className="text-[#1B7F61]">Pro</strong>. Сейчас бесплатно
+            </p>
           </div>
         </div>
       )}
 
       {screen === "review" && result && (
-        <div className="relative flex flex-col justify-between min-h-[580px] bg-[#f5f3ef] p-6 rounded-3xl text-ink shadow-md">
+        <div className="relative flex min-h-[560px] flex-col justify-between rounded-3xl bg-white p-6 text-ink shadow-md">
           <div className="grid gap-4">
             <div>
               <button
                 type="button"
-                className="text-sm font-medium text-muted hover:text-ink transition-colors cursor-pointer border-0 bg-transparent p-0 mb-2"
+                className="mb-2 cursor-pointer border-0 bg-transparent p-0 text-sm font-medium text-muted transition-colors hover:text-ink"
                 onClick={() => setScreen("result")}>
                 ← К результату
               </button>
               <h2 className="m-0 text-xl font-bold text-ink">Разбор ошибок</h2>
-              <p className="m-0 text-sm text-muted mt-1">
+              <p className="m-0 mt-1 text-sm text-muted">
                 Анализ допущенных неточностей для закрепления материала.
               </p>
             </div>
@@ -436,16 +455,17 @@ export function TestsPage() {
               {wrongQuestions.map((question, index) => (
                 <div
                   key={`${question.question}-${index}`}
-                  className="grid gap-2 bg-white rounded-2xl p-4 shadow-sm border border-[#e5e2dc]">
-                  <div className="font-bold text-base text-ink mb-1">
+                  className="grid gap-2 rounded-2xl border border-[#E5E2DC] bg-white p-4 shadow-sm">
+                  <div className="mb-1 text-base font-bold text-ink">
                     {question.question}
                   </div>
-                  <div className="bg-[#ffd3cc] text-red-900 font-medium px-3.5 py-2.5 rounded-xl text-sm flex items-center gap-2">
-                    <span>✕</span> Твой ответ:{" "}
+                  <div className="flex items-center gap-2 rounded-xl bg-[#FFF0E6] px-3.5 py-2.5 text-sm font-medium text-[#8A4B2A]">
+                    <span aria-hidden>✕</span> Твой ответ:{" "}
                     {question.options[question.selected_index]}
                   </div>
-                  <div className="bg-[#bde8d3] text-emerald-900 font-medium px-3.5 py-2.5 rounded-xl text-sm flex items-center gap-2">
-                    <span>✓</span> Верно: {question.correct_option}
+                  <div className="flex items-center gap-2 rounded-xl bg-[#D5EEE3] px-3.5 py-2.5 text-sm font-medium text-[#145C46]">
+                    <span aria-hidden>✓</span> Верно:{" "}
+                    {question.correct_option}
                   </div>
                 </div>
               ))}
@@ -455,9 +475,9 @@ export function TestsPage() {
           <div className="pt-6">
             <button
               type="button"
-              className="w-full py-4 rounded-2xl bg-transparent hover:bg-black/5 text-ink font-bold text-center transition-all cursor-pointer border-2 border-ink"
+              className="w-full cursor-pointer rounded-2xl border-2 border-ink bg-transparent py-4 font-bold text-ink transition-colors hover:bg-black/5"
               onClick={() => void handleStart()}>
-              Пройти другой тест
+              Пройти ещё раз
             </button>
           </div>
         </div>

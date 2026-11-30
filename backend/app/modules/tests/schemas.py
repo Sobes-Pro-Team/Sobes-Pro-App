@@ -4,12 +4,17 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from app.modules.tests.rating_schemas import LeagueOut
+
 
 class TestLanguageOut(BaseModel):
     slug: str
     title: str
     icon: str
     tests_count: int
+    best_correct: int
+    best_total: int
+    attempts_count: int
 
 
 class TestStatsOut(BaseModel):
@@ -31,7 +36,6 @@ class TestAttemptOut(BaseModel):
     language: str
     language_title: str
     total: int
-    lives: int
     questions: list[TestQuestionOut]
 
 
@@ -46,7 +50,9 @@ class TestAnswerOut(BaseModel):
     correct_index: int
     correct_option: str
     is_correct: bool
-    lives: int
+    points: int
+    attempt_points: int
+    correct_streak: int
     answered_count: int
     correct_count: int
     finished: bool
@@ -60,13 +66,26 @@ class TestWrongQuestion(BaseModel):
     correct_option: str
 
 
+class TestPointsBreakdown(BaseModel):
+    correct: int
+    completion: int
+    first_of_day: int
+    multiplier: float
+
+
 class TestResultOut(BaseModel):
     attempt_id: UUID
     language: str
     language_title: str
     correct_count: int
     total: int
-    lives: int
+    points_earned: int
+    points_breakdown: TestPointsBreakdown
+    total_points: int
+    streak_days: int
+    league: LeagueOut
+    league_rank: int
+    rank_delta: int | None
     wrong_questions: list[TestWrongQuestion]
 
 

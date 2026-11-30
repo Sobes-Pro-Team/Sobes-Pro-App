@@ -5,10 +5,9 @@ from fastapi import Depends, HTTPException, Request
 from app.core.config import settings
 from app.core.db.connection import database
 from app.core.db.models import User
+from app.modules.auth.demo import DEMO_USER_ID, ensure_demo_user
 from app.modules.auth.repository import AuthRepository
 from app.modules.auth.service import AuthService
-
-DEMO_USER_ID = UUID("00000000-0000-0000-0000-0000000000d0")
 
 
 def get_auth_repository() -> AuthRepository:
@@ -31,7 +30,12 @@ async def get_optional_user(
     service: AuthService = Depends(get_auth_service),
 ) -> User | None:
     token = request.cookies.get(settings.session_cookie_name)
-    return await service.current_user(token)
+    user = await service.current_user(token)
+    if user is not None:
+        return user
+    if settings.demo_mode:
+        return await ensure_demo_user(database)
+    return None
 
 
 async def get_current_user(

@@ -113,6 +113,23 @@ SESSION_SECRET=<openssl rand -hex 32>
 
 ## Запуск без Docker
 
+### Режим разработчика без регистрации
+
+```bash
+./scripts/dev.sh
+```
+
+Скрипт поднимает backend на SQLite (`backend/dev.db`) и frontend на
+https://localhost:5273. `DEMO_MODE=true` автоматически открывает приложение
+под общим гостевым аккаунтом: без логина, с доступным профилем и скрытой
+кнопкой «Выйти». Для обычного входа установите `DEMO_MODE=false`.
+
+Если порт 8000 занят:
+
+```bash
+API_PORT=8010 ./scripts/dev.sh
+```
+
 ### Backend
 
 ```bash
@@ -144,7 +161,7 @@ npm run dev
 - `/api/v1/ai/*` — модели и AI-стрим.
 - `/api/v1/interviews/*` — интервью и история чатов.
 - `/api/v1/resumes/*` — загрузка, анализ и история резюме.
-- `/api/v1/tests/*` — тесты и попытки.
+- `/api/v1/tests/*` — тесты, попытки и рейтинг (`/tests/rating/me`).
 - `/api/v1/profile/*` — профиль.
 
 Проверки:
@@ -186,6 +203,7 @@ Uvicorn worker; при масштабировании нужен Redis.
 ## Текущий статус
 
 - AI, интервью, резюме и тесты работают через backend.
+- Баллы за тесты копятся в `rating_events`, агрегат и место в лиге — в `user_ratings`.
 - PostgreSQL подключён, схема управляется Alembic.
 - Авторизация через Google и Telegram, сессия в HttpOnly cookie.
 - Без авторизации приложение показывает только страницу входа.

@@ -13,6 +13,7 @@ from app.core.db.models import (
     TestQuestion,
     TestSet,
 )
+from app.core.db.rating_models import RatingEvent, UserRating
 
 
 DATA_FILE = Path(__file__).parent / "data" / "tests.json"
@@ -21,6 +22,8 @@ DATA_FILE = Path(__file__).parent / "data" / "tests.json"
 async def seed_test_catalog(database: Database, *, reset: bool = False) -> None:
     async with database.session() as session:
         if reset:
+            await session.execute(delete(RatingEvent))
+            await session.execute(delete(UserRating))
             await session.execute(delete(TestAttemptAnswer))
             await session.execute(delete(TestAttempt))
             await session.execute(delete(TestQuestion))

@@ -7,12 +7,13 @@ import type { ProfileUser } from '../features/profile/types'
 
 type Props = {
 	user: ProfileUser | null
+	demo?: boolean
 	onLogout: () => void
 }
 
 type ProfileView = 'home' | 'settings' | 'about' | 'keys'
 
-export function ProfilePage({ user, onLogout }: Props) {
+export function ProfilePage({ user, demo = false, onLogout }: Props) {
 	const [view, setView] = useState<ProfileView>('home')
 
 	if (!user) {
@@ -36,6 +37,7 @@ export function ProfilePage({ user, onLogout }: Props) {
 	return (
 		<ProfileHome
 			user={user}
+			isDemo={demo}
 			onOpenSettings={() => setView('settings')}
 			onOpenAbout={() => setView('about')}
 			onOpenKeys={() => setView('keys')}

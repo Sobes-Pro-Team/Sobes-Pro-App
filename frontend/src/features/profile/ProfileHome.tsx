@@ -4,6 +4,7 @@ import type { ProfileUser } from './types'
 
 type Props = {
 	user: ProfileUser
+	isDemo?: boolean
 	onOpenSettings: () => void
 	onOpenAbout: () => void
 	onOpenKeys: () => void
@@ -15,6 +16,7 @@ const menuItemClass =
 
 export function ProfileHome({
 	user,
+	isDemo = false,
 	onOpenSettings,
 	onOpenAbout,
 	onOpenKeys,
@@ -81,13 +83,19 @@ export function ProfileHome({
 						>
 							Настройка ключей
 						</button>
-						<button
-							type="button"
-							className={`${menuItemClass} text-[#FE502D]`}
-							onClick={() => choose(onLogout)}
-						>
-							Выйти
-						</button>
+						{isDemo ? (
+							<div className="px-3 py-2 text-xs text-muted">
+								Демо-режим · без выхода
+							</div>
+						) : (
+							<button
+								type="button"
+								className={`${menuItemClass} text-[#FE502D]`}
+								onClick={() => choose(onLogout)}
+							>
+								Выйти
+							</button>
+						)}
 					</div>
 				) : null}
 			</header>
@@ -117,6 +125,11 @@ export function ProfileHome({
 					/>
 					{saveError ? (
 						<p className="m-0 mt-3 text-sm text-danger">{saveError}</p>
+					) : null}
+					{isDemo ? (
+						<p className="m-0 mt-3 text-center text-xs text-muted">
+							Демо-режим · данные общие для всех посетителей
+						</p>
 					) : null}
 				</section>
 			</div>

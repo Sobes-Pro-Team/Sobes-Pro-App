@@ -16,9 +16,9 @@ async def test_catalog_and_attempt_lifecycle(client) -> None:
     assert attempt_response.status_code == 200
     attempt = attempt_response.json()
     assert attempt["total"] == 10
-    assert attempt["lives"] == 5
     assert len(attempt["questions"]) == 10
     assert "correct_index" not in attempt["questions"][0]
+    assert "lives" not in attempt
 
     attempt_id = attempt["attempt_id"]
     answered = 0
@@ -31,11 +31,12 @@ async def test_catalog_and_attempt_lifecycle(client) -> None:
         answer = answer_response.json()
         assert answer["correct_option"]
         assert "correct_index" in answer
+        assert answer["points"] in (0, 2)
         answered += 1
         if answer["finished"]:
             break
 
-    assert answered >= 1
+    assert answered == 10
 
     finish_response = await client.post(
         f"/api/v1/tests/attempts/{attempt_id}/finish"

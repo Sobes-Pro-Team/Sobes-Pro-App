@@ -5,7 +5,6 @@ import { BottomNav } from "./components/BottomNav";
 import { TopBar } from "./components/TopBar";
 import { AccessBanner } from "./components/AccessBanner";
 import { config, type PageId } from "./config";
-import { isDemoMode } from "./config/demo";
 import { InterviewPage } from "./pages/InterviewPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ProfileLogin } from "./features/profile/ProfileLogin";
@@ -16,7 +15,7 @@ import { VoiceProvider } from "./speech/VoiceContext";
 
 function AppInner() {
   const { user, status, logout } = useAuth();
-  const demo = isDemoMode();
+  const demo = Boolean(user?.profile?.demo);
   const [page, setPage] = useState<PageId>(config.app.defaultPage);
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -48,7 +47,7 @@ function AppInner() {
     setIsSideMenuOpen(false);
   };
 
-  if (!demo && status === "loading") {
+  if (status === "loading") {
     return (
       <div className="grid h-full place-items-center bg-bg text-muted">
         Загрузка…
@@ -56,7 +55,7 @@ function AppInner() {
     );
   }
 
-  if (!demo && (status === "anonymous" || !user)) {
+  if (!user) {
     return (
       <div className="h-full bg-bg">
         <ProfileLogin />
@@ -75,14 +74,11 @@ function AppInner() {
       }
     : null;
 
-  const pages = demo
-    ? config.app.pages.filter((p) => p.id !== "profile")
-    : config.app.pages;
-  const activePage: PageId =
-    demo && page === "profile" ? config.app.defaultPage : page;
+  const pages = config.app.pages;
+  const activePage: PageId = page;
   const title =
     config.app.pages.find((p) => p.id === activePage)?.title ?? "Приложение";
-  const isProfile = !demo && activePage === "profile";
+  const isProfile = activePage === "profile";
   const gridRows = isProfile
     ? "grid-rows-[1fr_var(--spacing-nav)]"
     : "grid-rows-[var(--spacing-topbar)_1fr_var(--spacing-nav)]";
@@ -94,6 +90,7 @@ function AppInner() {
           <TopBar
             title={title}
             page={activePage}
+            demo={demo}
             isSideMenuOpen={isSideMenuOpen}
             onToggleSideMenu={() => setIsSideMenuOpen(!isSideMenuOpen)}
             activeChatId={activeChatId}
@@ -120,7 +117,11 @@ function AppInner() {
             />
           ) : null}
           {isProfile && profileUser ? (
-            <ProfilePage user={profileUser} onLogout={() => void logout()} />
+            <ProfilePage
+              user={profileUser}
+              demo={demo}
+              onLogout={() => void logout()}
+            />
           ) : null}
         </main>
         <BottomNav active={activePage} onChange={setPage} pages={pages} />
