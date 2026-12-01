@@ -22,6 +22,12 @@ export type ProfileUpdate = {
   profile?: Record<string, unknown>
 }
 
+export type OnboardingPayload = {
+  nickname: string
+  direction: string
+  grade: string
+}
+
 async function readError(response: Response): Promise<string> {
   const text = await response.text().catch(() => '')
   try {
@@ -59,6 +65,47 @@ export async function loginWithGoogle(credential: string): Promise<AuthUser> {
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ credential }),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+  return (await response.json()) as AuthUser
+}
+
+export async function registerWithEmail(
+  email: string,
+  password: string,
+): Promise<AuthUser> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/register`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+  return (await response.json()) as AuthUser
+}
+
+export async function loginWithEmail(
+  email: string,
+  password: string,
+): Promise<AuthUser> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/login`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+  return (await response.json()) as AuthUser
+}
+
+export async function completeOnboarding(
+  payload: OnboardingPayload,
+): Promise<AuthUser> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/onboarding`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   })
   if (!response.ok) throw new Error(await readError(response))
   return (await response.json()) as AuthUser

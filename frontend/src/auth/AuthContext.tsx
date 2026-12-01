@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
+  completeOnboarding as completeOnboardingRequest,
   getMe,
+  loginWithEmail as loginEmailRequest,
   loginWithGoogle as loginGoogleRequest,
   logout as logoutRequest,
+  registerWithEmail as registerEmailRequest,
   updateProfile as updateProfileRequest,
   type AuthUser,
+  type OnboardingPayload,
 } from '../api/auth'
 import { AuthContext, type AuthStatus } from './context'
 
@@ -70,6 +74,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const loginWithEmail = useCallback(async (email: string, password: string) => {
+    try {
+      const next = await loginEmailRequest(email, password)
+      setUser(next)
+      setStatus('authenticated')
+      setError('')
+    } catch (loginError) {
+      setError(
+        loginError instanceof Error
+          ? loginError.message
+          : 'Не удалось войти',
+      )
+      throw loginError
+    }
+  }, [])
+
+  const registerWithEmail = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const next = await registerEmailRequest(email, password)
+        setUser(next)
+        setStatus('authenticated')
+        setError('')
+      } catch (loginError) {
+        setError(
+          loginError instanceof Error
+            ? loginError.message
+            : 'Не удалось создать аккаунт',
+        )
+        throw loginError
+      }
+    },
+    [],
+  )
+
+  const completeOnboarding = useCallback(async (payload: OnboardingPayload) => {
+    const next = await completeOnboardingRequest(payload)
+    setUser(next)
+    setStatus('authenticated')
+    setError('')
+  }, [])
+
   const logout = useCallback(async () => {
     try {
       await logoutRequest()
@@ -95,6 +141,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         status,
         error,
         loginWithGoogle,
+        loginWithEmail,
+        registerWithEmail,
+        completeOnboarding,
         logout,
         saveProfile,
         refresh,

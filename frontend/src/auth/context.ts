@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { AuthUser, ProfileUpdate } from '../api/auth'
+import type { AuthUser, OnboardingPayload, ProfileUpdate } from '../api/auth'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
 
@@ -8,6 +8,9 @@ export type AuthContextValue = {
   status: AuthStatus
   error: string
   loginWithGoogle: (credential: string) => Promise<void>
+  loginWithEmail: (email: string, password: string) => Promise<void>
+  registerWithEmail: (email: string, password: string) => Promise<void>
+  completeOnboarding: (payload: OnboardingPayload) => Promise<void>
   logout: () => Promise<void>
   saveProfile: (payload: ProfileUpdate) => Promise<void>
   refresh: () => Promise<void>

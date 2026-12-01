@@ -5,18 +5,19 @@ import { BottomNav } from "./components/BottomNav";
 import { TopBar } from "./components/TopBar";
 import { AccessBanner } from "./components/AccessBanner";
 import { config, type PageId } from "./config";
-import { isDemoMode } from "./config/demo";
 import { InterviewPage } from "./pages/InterviewPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ProfileLogin } from "./features/profile/ProfileLogin";
 import type { ProfileUser } from "./features/profile/types";
+import { OnboardingPage } from "./pages/OnboardingPage";
+import { RatingPage } from "./pages/RatingPage";
 import { ResumePage } from "./pages/ResumePage";
 import { TestsPage } from "./pages/TestsPage";
 import { VoiceProvider } from "./speech/VoiceContext";
 
 function AppInner() {
   const { user, status, logout } = useAuth();
-  const demo = isDemoMode();
+  const demo = Boolean(user?.profile?.demo);
   const [page, setPage] = useState<PageId>(config.app.defaultPage);
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -48,7 +49,7 @@ function AppInner() {
     setIsSideMenuOpen(false);
   };
 
-  if (!demo && status === "loading") {
+  if (status === "loading") {
     return (
       <div className="grid h-full place-items-center bg-bg text-muted">
         Загрузка…
@@ -56,12 +57,16 @@ function AppInner() {
     );
   }
 
-  if (!demo && (status === "anonymous" || !user)) {
+  if (!user) {
     return (
       <div className="h-full bg-bg">
         <ProfileLogin />
       </div>
     );
+  }
+
+  if (user.profile.onboarded !== true) {
+    return <OnboardingPage />;
   }
 
   const profileUser: ProfileUser | null = user
@@ -72,28 +77,35 @@ function AppInner() {
           user.identities[0]?.display_name ||
           "Пользователь",
         avatarUrl: user.avatar_url || user.identities[0]?.avatar_url || "",
+        direction:
+          typeof user.profile.direction === "string"
+            ? user.profile.direction
+            : "",
+        grade:
+          typeof user.profile.grade === "string" ? user.profile.grade : "",
       }
     : null;
 
-  const pages = demo
-    ? config.app.pages.filter((p) => p.id !== "profile")
-    : config.app.pages;
-  const activePage: PageId =
-    demo && page === "profile" ? config.app.defaultPage : page;
+  const pages = config.app.pages;
+  const activePage: PageId = page;
   const title =
     config.app.pages.find((p) => p.id === activePage)?.title ?? "Приложение";
-  const isProfile = !demo && activePage === "profile";
-  const gridRows = isProfile
-    ? "grid-rows-[1fr_var(--spacing-nav)]"
-    : "grid-rows-[var(--spacing-topbar)_1fr_var(--spacing-nav)]";
+  const isProfile = activePage === "profile";
+  const isBare = activePage === "tests" || activePage === "rating";
+  const gridRows =
+    isProfile || isBare
+      ? "grid-rows-[1fr]"
+      : "grid-rows-[var(--spacing-topbar)_1fr]";
 
   return (
     <VoiceProvider>
-      <div className={`grid h-full ${gridRows} bg-bg font-sans text-ink`}>
-        {!isProfile ? (
+      <div
+        className={`grid h-[100dvh] ${gridRows} overflow-hidden bg-bg font-sans text-ink`}>
+        {!isProfile && !isBare ? (
           <TopBar
             title={title}
             page={activePage}
+            demo={demo}
             isSideMenuOpen={isSideMenuOpen}
             onToggleSideMenu={() => setIsSideMenuOpen(!isSideMenuOpen)}
             activeChatId={activeChatId}
@@ -104,7 +116,7 @@ function AppInner() {
             onNewResume={handleNewResume}
           />
         ) : null}
-        <main className="min-h-0 overflow-auto">
+        <main className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--spacing-nav)]">
           <AccessBanner />
           {activePage === "tests" ? <TestsPage /> : null}
           {activePage === "resume" ? (
@@ -119,8 +131,16 @@ function AppInner() {
               chatId={activeChatId}
             />
           ) : null}
+          {activePage === "rating" ? (
+            <RatingPage onGoTests={() => setPage("tests")} />
+          ) : null}
           {isProfile && profileUser ? (
-            <ProfilePage user={profileUser} onLogout={() => void logout()} />
+            <ProfilePage
+              user={profileUser}
+              demo={demo}
+              onGoRating={() => setPage("rating")}
+              onLogout={() => void logout()}
+            />
           ) : null}
         </main>
         <BottomNav active={activePage} onChange={setPage} pages={pages} />

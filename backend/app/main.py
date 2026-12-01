@@ -13,6 +13,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.db.connection import database
 from app.core.limits import RateLimiter
+from app.modules.auth.demo import ensure_demo_user
 from app.modules.tests.seed import seed_test_catalog
 
 
@@ -20,6 +21,10 @@ logger = logging.getLogger(__name__)
 
 
 def _warn_insecure_defaults() -> None:
+    if settings.demo_mode:
+        logger.warning(
+            "DEMO_MODE is enabled: anonymous requests use a shared demo account"
+        )
     if settings.environment != "production":
         return
     if settings.session_secret in {"change-me", "dev-session-secret-change-me"}:
@@ -45,6 +50,8 @@ async def lifespan(app: FastAPI):
     )
     await database.start()
     await seed_test_catalog(database)
+    if settings.demo_mode:
+        await ensure_demo_user(database)
     try:
         yield
     finally:

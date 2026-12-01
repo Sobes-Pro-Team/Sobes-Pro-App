@@ -8,6 +8,17 @@ class GoogleLoginRequest(BaseModel):
     credential: str = Field(min_length=10)
 
 
+class EmailAuthRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class OnboardingRequest(BaseModel):
+    nickname: str = Field(min_length=2, max_length=40)
+    direction: str = Field(min_length=2, max_length=64)
+    grade: str = Field(min_length=2, max_length=32)
+
+
 class IdentityOut(BaseModel):
     provider: str
     username: str | None = None

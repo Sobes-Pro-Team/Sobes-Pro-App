@@ -4,6 +4,7 @@ import type { PageId } from '../config'
 type Props = {
 	title: string
 	page: PageId
+	demo?: boolean
 	isSideMenuOpen: boolean
 	onToggleSideMenu: () => void
 	activeChatId?: string | null
@@ -17,6 +18,7 @@ type Props = {
 export function TopBar({
 	title,
 	page,
+	demo = false,
 	isSideMenuOpen,
 	onToggleSideMenu,
 	activeChatId,
@@ -28,9 +30,16 @@ export function TopBar({
 }: Props) {
 	return (
 		<header className="flex items-center justify-between gap-2.5 border-b border-line bg-bg-elevated py-0 pr-3 pl-4">
-			<h1 className="m-0 min-w-0 flex-none truncate text-[1.1rem] font-semibold">
-				{title}
-			</h1>
+			<div className="flex min-w-0 items-center gap-2">
+				<h1 className="m-0 min-w-0 truncate text-[1.1rem] font-semibold">
+					{title}
+				</h1>
+				{demo ? (
+					<span className="shrink-0 rounded-full bg-[#FFF0E6] px-2 py-0.5 text-[0.65rem] font-bold tracking-wide text-[#8A4B2A]">
+						ДЕМО
+					</span>
+				) : null}
+			</div>
 			<div className="flex min-w-0 items-center gap-1.5">
 				<button
 					type="button"

@@ -5,14 +5,18 @@ from fastapi import Depends, HTTPException, Request
 from app.core.ai.service import AiChatService
 from app.core.config import settings
 from app.core.db.connection import database
+from app.core.db.models import User
 from app.core.limits import RateLimitExceeded
-from app.modules.auth.deps import get_current_user_id
+from app.modules.auth.deps import get_current_user, get_current_user_id
 from app.modules.interviews.ai import InterviewAi
 from app.modules.interviews.repository_sql import SqlInterviewRepository
 from app.modules.interviews.service import InterviewService
 from app.modules.resumes.ai import ResumeAi
 from app.modules.resumes.repository_sql import SqlResumeRepository
 from app.modules.resumes.service import ResumeService
+from app.modules.rating.service import LeagueService
+from app.modules.pro_interest.service import ProInterestService
+from app.modules.tests.rating_service import RatingService
 from app.modules.tests.service import TestService
 
 
@@ -60,5 +64,30 @@ def get_resume_service(
     )
 
 
-def get_test_service() -> TestService:
-    return TestService(database)
+def get_rating_service() -> RatingService:
+    return RatingService(database)
+
+
+def get_league_service() -> LeagueService:
+    return LeagueService(database)
+
+
+def get_pro_interest_service() -> ProInterestService:
+    return ProInterestService(database)
+
+
+def get_admin_user(user: User = Depends(get_current_user)) -> User:
+    allowed = {
+        item.strip().lower()
+        for item in settings.admin_user_ids.split(",")
+        if item.strip()
+    }
+    if str(user.id).lower() not in allowed:
+        raise HTTPException(status_code=404, detail="Not found")
+    return user
+
+
+def get_test_service(
+    ratings: RatingService = Depends(get_rating_service),
+) -> TestService:
+    return TestService(database, ratings)

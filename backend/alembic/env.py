@@ -6,6 +6,8 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import settings
+from app.core.db import rating_models  # noqa: F401  (register metadata)
+from app.core.db import pro_interest_models  # noqa: F401  (register metadata)
 from app.core.db.models import Base
 
 

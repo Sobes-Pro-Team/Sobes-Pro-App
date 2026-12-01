@@ -1,24 +1,5 @@
 import type { PageId } from "../config";
-import { publicUrl } from "../config";
-
-const icons: Record<string, { active: string; inactive: string }> = {
-  tests: {
-    active: publicUrl("icons/tests-active.png"),
-    inactive: publicUrl("icons/tests-inactive.png"),
-  },
-  resume: {
-    active: publicUrl("icons/resume-active.png"),
-    inactive: publicUrl("icons/resume-inactive.png"),
-  },
-  interview: {
-    active: publicUrl("icons/interview-active.png"),
-    inactive: publicUrl("icons/interview-inactive.png"),
-  },
-  profile: {
-    active: publicUrl("icons/profile-active.png"),
-    inactive: publicUrl("icons/profile-inactive.png"),
-  },
-};
+import { NavIcon } from "./NavIcon";
 
 type NavPage = { id: PageId; title: string };
 
@@ -29,43 +10,46 @@ type Props = {
 };
 
 export function BottomNav({ active, onChange, pages }: Props) {
-  const columns = pages.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4";
+  const columns =
+    pages.length === 3
+      ? "sm:grid-cols-3"
+      : pages.length === 5
+        ? "sm:grid-cols-5"
+        : "sm:grid-cols-4";
 
   return (
     <nav
-      className={`
-        relative flex items-center justify-around w-full max-w-md mx-auto bg-[#f5f3ef] px-3 py-2 rounded-t-3xl shadow-lg border-t border-line
-        sm:grid ${columns} sm:max-w-none sm:mx-0 sm:rounded-none sm:px-2 sm:py-2 sm:shadow-none
-      `}
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#F0EDE7] bg-white px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-2px_12px_rgba(26,26,26,0.04)]"
       aria-label="Навигация">
-      {pages.map((page) => {
-        const isActive = active === page.id;
-        const pageIcons = icons[page.id] || { active: "", inactive: "" };
+      <div
+        className={`mx-auto flex w-full max-w-md items-stretch justify-around sm:grid ${columns} sm:max-w-none`}>
+        {pages.map((page) => {
+          const isActive = active === page.id;
 
-        return (
-          <button
-            key={page.id}
-            type="button"
-            onClick={() => onChange(page.id)}
-            className={`
-              relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 
-              py-2 px-3 sm:px-4 rounded-2xl transition-all duration-200 border-0 font-sans text-xs sm:text-sm cursor-pointer
-              ${
-                isActive ?
-                  "bg-white sm:bg-bg-panel font-semibold text-[#ff5722] sm:text-ink shadow-sm"
-                : "bg-transparent text-gray-500 hover:text-gray-800 hover:bg-black/5"
-              }
-            `}>
-            <img
-              src={isActive ? pageIcons.active : pageIcons.inactive}
-              alt={page.title}
-              className="w-6 h-6 sm:w-5 sm:h-5 object-contain transition-transform"
-            />
-
-            <span className="truncate">{page.title}</span>
-          </button>
-        );
-      })}
+          return (
+            <button
+              key={page.id}
+              type="button"
+              onClick={() => onChange(page.id)}
+              aria-current={isActive ? "page" : undefined}
+              className={`
+                flex min-w-0 flex-1 basis-0 cursor-pointer flex-col items-center justify-center gap-1
+                rounded-xl border-0 px-1 py-1.5 font-sans text-[0.65rem] transition-colors
+                sm:flex-row sm:gap-2 sm:px-2 sm:text-sm
+                ${
+                  isActive
+                    ? "font-semibold text-[#1B7F61]"
+                    : "text-[#8A8A8A] hover:text-[#5F5854]"
+                }
+              `}>
+              <NavIcon page={page.id} />
+              <span className="w-full truncate text-center sm:w-auto">
+                {page.title}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 }

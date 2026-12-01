@@ -26,10 +26,14 @@ export function GoogleLoginButton() {
         })
         containerRef.current.innerHTML = ''
         window.google.accounts.id.renderButton(containerRef.current, {
-          type: 'icon',
-          shape: 'circle',
+          type: 'standard',
+          shape: 'pill',
           theme: 'outline',
           size: 'large',
+          text: 'signin_with',
+          logo_alignment: 'left',
+          locale: 'ru',
+          width: 240,
         })
       })
       .catch(() => undefined)
@@ -45,18 +49,18 @@ export function GoogleLoginButton() {
         type="button"
         aria-label="Войти через Google"
         title="Не задан VITE_GOOGLE_CLIENT_ID"
-        className="cursor-not-allowed border-0 bg-transparent p-0 opacity-50"
+        className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-full border border-[#1A1A1A] bg-white px-4 py-3 text-sm font-semibold text-ink opacity-50"
         disabled
       >
         <img
           src={publicUrl('icons/google.png')}
-          alt="Google"
-          className="h-16 w-16 object-contain"
-          draggable={false}
+          alt=""
+          className="h-5 w-5 object-contain"
         />
+        Войти через Google
       </button>
     )
   }
 
-  return <div ref={containerRef} className="scale-125" />
+  return <div ref={containerRef} className="flex justify-center" />
 }
