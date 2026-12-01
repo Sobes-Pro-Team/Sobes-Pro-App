@@ -16,7 +16,6 @@ export function RatingPage({ onGoTests }: Props) {
   const [overview, setOverview] = useState<LeagueOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-
   async function reload() {
     setLoading(true)
     try {
@@ -84,7 +83,7 @@ export function RatingPage({ onGoTests }: Props) {
 
   if (loading) {
     return (
-      <div className="grid h-full place-items-center text-sm text-muted">
+      <div className="grid min-h-full place-items-center bg-white text-sm text-muted">
         Загрузка рейтинга…
       </div>
     )
@@ -92,7 +91,7 @@ export function RatingPage({ onGoTests }: Props) {
 
   if (error) {
     return (
-      <div className="mx-auto grid w-full max-w-xl gap-3 p-4">
+      <div className="mx-auto grid min-h-full w-full max-w-xl gap-3 bg-white p-4">
         <p className="m-0 text-sm text-danger">{error}</p>
         <button
           type="button"
@@ -118,20 +117,22 @@ export function RatingPage({ onGoTests }: Props) {
 
   if (overview.opt_out) {
     return (
-      <div className="mx-auto grid w-full max-w-xl gap-4 p-4">
-        <div className="grid gap-3 rounded-3xl bg-white p-6 text-center shadow-md">
-          <h2 className="m-0 text-xl font-bold text-[#1A1A1A]">
-            Ты вне лиг
-          </h2>
-          <p className="m-0 text-sm text-[#5F5854]">
-            Баллы продолжают копиться, но новые недели не назначаются.
-          </p>
-          <button
-            type="button"
-            onClick={() => void handleRejoin()}
-            className="mt-2 w-full cursor-pointer rounded-2xl border-0 bg-[#1B7F61] py-4 font-bold text-white">
-            Вернуться в лиги
-          </button>
+      <div className="min-h-full bg-white">
+        <div className="mx-auto grid w-full max-w-xl gap-4 p-4">
+          <div className="grid gap-3 rounded-3xl bg-white p-6 text-center shadow-md">
+            <h2 className="m-0 text-xl font-bold text-[#1A1A1A]">
+              Ты вне лиг
+            </h2>
+            <p className="m-0 text-sm text-[#5F5854]">
+              Баллы продолжают копиться, но новые недели не назначаются.
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleRejoin()}
+              className="mt-2 w-full cursor-pointer rounded-2xl border-0 bg-[#1B7F61] py-4 font-bold text-white">
+              Вернуться в лиги
+            </button>
+          </div>
         </div>
       </div>
     )

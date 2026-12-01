@@ -31,23 +31,24 @@ export function WeekIntroScreen({ intro, onDone, onShare }: Props) {
     : 'лигу выше'
 
   return (
-    <div className="mx-auto grid w-full max-w-xl gap-5 p-4">
-      <div className="grid gap-5 rounded-3xl bg-white p-6 text-center shadow-md">
-        <div className="grid justify-items-center gap-2 pt-2">
-          <div className="grid h-32 w-32 place-items-center rounded-[32px] bg-[#F3F0EA]">
-            <LeagueMedal code={intro.league.code} size={88} />
+    <div className="min-h-full bg-white">
+      <div className="mx-auto grid w-full max-w-xl gap-5 p-3 sm:p-4">
+        <div className="grid gap-5 rounded-3xl bg-white p-5 text-center shadow-md sm:p-6">
+          <div className="grid justify-items-center gap-2 pt-2">
+            <div className="grid h-28 w-28 place-items-center rounded-[32px] bg-[#F3F0EA] sm:h-32 sm:w-32">
+              <LeagueMedal code={intro.league.code} size={80} />
+            </div>
+            <h2 className="m-0 mt-2 text-xl font-extrabold text-[#1A1A1A] sm:text-2xl">
+              {promoted
+                ? `Ты в ${prepositional[intro.league.code] ?? intro.league.title}!`
+                : `Новая неделя — ${intro.league.title}`}
+            </h2>
+            <p className="m-0 max-w-[320px] text-sm leading-relaxed text-[#5F5854]">
+              {promoted
+                ? `Вошёл в топ-5 с результатом ${formatPoints(intro.points)}. Новая неделя — новые соперники`
+                : `Начнём с чистого листа. Ты уже набрал ${formatPoints(intro.points)} — это хорошая база`}
+            </p>
           </div>
-          <h2 className="m-0 mt-2 text-2xl font-extrabold text-[#1A1A1A]">
-            {promoted
-              ? `Ты в ${prepositional[intro.league.code] ?? intro.league.title}!`
-              : `Новая неделя — ${intro.league.title}`}
-          </h2>
-          <p className="m-0 max-w-[320px] text-sm leading-relaxed text-[#5F5854]">
-            {promoted
-              ? `Вошёл в топ-5 с ${formatPoints(intro.points)}. Новая неделя — новые соперники`
-              : `Начнём с чистого листа. Ты уже набрал ${formatPoints(intro.points)} — это хорошая база`}
-          </p>
-        </div>
 
         {promoted ? (
           <div className="grid gap-1.5 rounded-2xl border border-[#9ED8C2] bg-[#D5EEE3] px-4 py-3 text-left">
@@ -86,6 +87,7 @@ export function WeekIntroScreen({ intro, onDone, onShare }: Props) {
               Поделиться
             </button>
           ) : null}
+        </div>
         </div>
       </div>
     </div>

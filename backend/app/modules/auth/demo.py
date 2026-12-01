@@ -17,16 +17,23 @@ async def ensure_demo_user(database: Database) -> User:
             user = User(
                 id=DEMO_USER_ID,
                 display_name=DEMO_DISPLAY_NAME,
-                profile={"demo": True},
+                profile={
+                    "demo": True,
+                    "onboarded": True,
+                    "direction": "Development",
+                    "grade": "Junior",
+                },
             )
             session.add(user)
             await session.flush()
             return user
 
         profile = dict(user.profile or {})
-        if not profile.get("demo"):
-            profile["demo"] = True
-            user.profile = profile
+        profile.setdefault("demo", True)
+        profile.setdefault("onboarded", True)
+        profile.setdefault("direction", "Development")
+        profile.setdefault("grade", "Junior")
+        user.profile = profile
         if not user.display_name:
             user.display_name = DEMO_DISPLAY_NAME
         return user

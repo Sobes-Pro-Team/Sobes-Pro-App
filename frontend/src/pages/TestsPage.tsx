@@ -166,14 +166,15 @@ export function TestsPage() {
   }
 
   return (
-    <div className="mt-6 mx-auto w-full max-w-xl grid gap-4 p-4">
-      {error ? <p className="m-0 text-sm text-danger">{error}</p> : null}
+    <div className="min-h-full bg-white">
+      <div className="mx-auto grid w-full max-w-xl gap-4 px-4 pt-3 pb-4">
+        {error ? <p className="m-0 text-sm text-danger">{error}</p> : null}
 
       {screen === "start" && (
         <div className="grid gap-4">
           <RatingChips rating={rating} />
 
-          <div className="grid min-h-[560px] content-between gap-6 rounded-3xl bg-[#70BFA1] p-6 text-white shadow-lg">
+          <div className="grid min-h-[calc(100dvh-var(--spacing-nav)-2rem)] content-between gap-6 rounded-3xl bg-[#70BFA1] p-5 text-white shadow-lg sm:min-h-[560px] sm:p-6">
             <div className="grid gap-4">
               <div className="grid gap-1">
                 <span className="text-xs font-medium tracking-wide opacity-80">
@@ -482,6 +483,7 @@ export function TestsPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

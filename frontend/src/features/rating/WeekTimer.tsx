@@ -25,6 +25,8 @@ export function WeekTimer({ end }: Props) {
   }, [end])
 
   return (
-    <span className="text-xs font-medium text-[#5F5854]">{label}</span>
+    <span className="text-[0.68rem] font-medium text-[#5F5854] sm:text-xs">
+      {label}
+    </span>
   )
 }

@@ -1,4 +1,5 @@
 import hashlib
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -10,6 +11,11 @@ from fastapi import Request, Response
 from app.core.config import Settings
 from app.core.db.models import User
 from app.modules.auth.errors import AuthError
+from app.modules.auth.password import (
+    hash_password,
+    password_problem,
+    verify_password,
+)
 from app.modules.auth.providers.google import (
     GOOGLE_JWKS_URL,
     verify_google_id_token,
@@ -27,6 +33,10 @@ from app.modules.auth.providers.telegram import (
 )
 from app.modules.auth.repository import AuthRepository
 from app.modules.auth.schemas import IdentityOut, UserOut
+
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+GRADES = {"Стажёр", "Junior", "Middle", "Senior"}
 
 
 class AuthService:
@@ -116,6 +126,110 @@ class AuthService:
         )
         token = await self._issue_session(user.id, request)
         return user, token
+
+    async def register_email(
+        self,
+        email: str,
+        password: str,
+        request: Request,
+    ) -> tuple[User, str]:
+        normalized = self._normalize_email(email)
+        problem = password_problem(password)
+        if problem:
+            raise AuthError(problem, status_code=422, code="invalid_password")
+        created = await self._repository.create_password_identity(
+            normalized,
+            hash_password(password),
+        )
+        if created is None:
+            raise AuthError(
+                "Аккаунт с таким email уже существует.",
+                status_code=409,
+                code="email_exists",
+            )
+        user, _ = created
+        token = await self._issue_session(user.id, request)
+        return user, token
+
+    async def login_email(
+        self,
+        email: str,
+        password: str,
+        request: Request,
+    ) -> tuple[User, str]:
+        normalized = self._normalize_email(email)
+        identity = await self._repository.get_identity("password", normalized)
+        if identity is None or not verify_password(
+            password, identity.password_hash
+        ):
+            raise AuthError(
+                "Неверный email или пароль.",
+                status_code=401,
+                code="invalid_credentials",
+            )
+        user = await self._repository.get_user(identity.user_id)
+        if user is None:
+            raise AuthError("Пользователь не найден.", status_code=404)
+        token = await self._issue_session(user.id, request)
+        return user, token
+
+    async def complete_onboarding(
+        self,
+        user_id: UUID,
+        *,
+        nickname: str,
+        direction: str,
+        grade: str,
+    ) -> User:
+        nickname = nickname.strip()
+        direction = direction.strip()
+        grade = grade.strip()
+        if len(nickname) < 2:
+            raise AuthError(
+                "Ник должен содержать не меньше 2 символов.",
+                status_code=422,
+                code="invalid_nickname",
+            )
+        if not direction:
+            raise AuthError(
+                "Укажите направление.",
+                status_code=422,
+                code="invalid_direction",
+            )
+        if grade not in GRADES:
+            raise AuthError(
+                "Выберите грейд.",
+                status_code=422,
+                code="invalid_grade",
+            )
+        user = await self._repository.get_user(user_id)
+        if user is None:
+            raise AuthError("Пользователь не найден.", status_code=404)
+        profile = {
+            **(user.profile or {}),
+            "direction": direction[:64],
+            "grade": grade,
+            "onboarded": True,
+        }
+        updated = await self._repository.update_profile(
+            user_id,
+            display_name=nickname[:40],
+            profile=profile,
+        )
+        if updated is None:
+            raise AuthError("Пользователь не найден.", status_code=404)
+        return updated
+
+    @staticmethod
+    def _normalize_email(email: str) -> str:
+        normalized = email.strip().lower()
+        if not EMAIL_RE.match(normalized):
+            raise AuthError(
+                "Проверьте email.",
+                status_code=422,
+                code="invalid_email",
+            )
+        return normalized
 
     async def telegram_start(self) -> tuple[str, str]:
         state = secrets.token_urlsafe(24)

@@ -44,8 +44,9 @@ else
 fi
 
 # Local developer mode: no registration, SQLite instead of Postgres.
+# Override with DEMO_MODE=false to test the real login/registration flow.
 export ENVIRONMENT=local
-export DEMO_MODE=true
+export DEMO_MODE="${DEMO_MODE:-true}"
 export COOKIE_SECURE=false
 export DATABASE_URL="sqlite+aiosqlite:///$DB_PATH"
 export DEV_API_PROXY="http://127.0.0.1:$API_PORT"

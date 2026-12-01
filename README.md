@@ -122,12 +122,19 @@ SESSION_SECRET=<openssl rand -hex 32>
 Скрипт поднимает backend на SQLite (`backend/dev.db`) и frontend на
 https://localhost:5273. `DEMO_MODE=true` автоматически открывает приложение
 под общим гостевым аккаунтом: без логина, с доступным профилем и скрытой
-кнопкой «Выйти». Для обычного входа установите `DEMO_MODE=false`.
+кнопкой «Выйти». В production `DEMO_MODE=false` по умолчанию — пользователи
+входят через Google/Telegram.
 
 Если порт 8000 занят:
 
 ```bash
 API_PORT=8010 ./scripts/dev.sh
+```
+
+Проверить реальный вход/регистрацию локально:
+
+```bash
+DEMO_MODE=false ./scripts/dev.sh
 ```
 
 Для просмотра заполненной недельной лиги в демо:
@@ -162,9 +169,22 @@ npm run dev
 
 Открыть: https://localhost:5273
 
+### Перед запуском для пользователей
+
+- `DEMO_MODE=false` — вход через email/пароль, Google или Telegram.
+- Задать публичный домен: `python3 scripts/set_public_url.py https://your-domain`.
+- Проверить `AI_CORS_ORIGINS`, `TELEGRAM_REDIRECT_URI`, `APP_PUBLIC_URL`.
+- Задать сильные `SESSION_SECRET` и `POSTGRES_PASSWORD`.
+- Убедиться, что пароль PostgreSQL совпадает с существующим volume `pgdata`.
+- Применить миграции: `docker compose up -d` (API сам выполнит `alembic upgrade head`).
+- Проверить: `curl -fsS https://your-domain/ready`.
+
+Демо-скрипт `seed_rating_demo.py` в production не запускать: он создаёт
+фейковых участников лиги.
+
 ## API
 
-- `/api/v1/auth/*` — вход через Google и Telegram, сессия, выход.
+- `/api/v1/auth/*` — вход через email/пароль, Google и Telegram, онбординг.
 - `/api/v1/ai/*` — модели и AI-стрим.
 - `/api/v1/interviews/*` — интервью и история чатов.
 - `/api/v1/resumes/*` — загрузка, анализ и история резюме.
@@ -212,8 +232,9 @@ Uvicorn worker; при масштабировании нужен Redis.
 
 - AI, интервью, резюме и тесты работают через backend.
 - Недельные лиги: группы до 20, повышение/понижение, отдельная вкладка «Рейтинг».
+- В тестах и профиле показываются общие баллы, в рейтинге — баллы за неделю.
 - Баллы за тесты копятся в `rating_events`, агрегат и место в лиге — в `user_ratings`.
 - PostgreSQL подключён, схема управляется Alembic.
-- Авторизация через Google и Telegram, сессия в HttpOnly cookie.
+- Авторизация через email/пароль, Google и Telegram, сессия в HttpOnly cookie.
 - Без авторизации приложение показывает только страницу входа.
 - TTS пока использует клиентские ключи.

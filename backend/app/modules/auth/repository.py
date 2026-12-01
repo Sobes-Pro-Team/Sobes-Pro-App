@@ -83,6 +83,38 @@ class AuthRepository:
             await session.flush()
             return user, identity
 
+    async def create_password_identity(
+        self,
+        email: str,
+        password_hash: str,
+    ) -> tuple[User, AuthIdentity] | None:
+        async with self._db.session() as session:
+            existing = await session.scalar(
+                select(AuthIdentity).where(
+                    AuthIdentity.provider == "password",
+                    AuthIdentity.provider_user_id == email,
+                )
+            )
+            if existing is not None:
+                return None
+
+            display_name = email.split("@", 1)[0][:120] or "Пользователь"
+            user = User(display_name=display_name, profile={})
+            session.add(user)
+            await session.flush()
+
+            identity = AuthIdentity(
+                user_id=user.id,
+                provider="password",
+                provider_user_id=email,
+                email=email,
+                password_hash=password_hash,
+                raw={},
+            )
+            session.add(identity)
+            await session.flush()
+            return user, identity
+
     async def update_profile(
         self,
         user_id: UUID,

@@ -9,6 +9,7 @@ import { InterviewPage } from "./pages/InterviewPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ProfileLogin } from "./features/profile/ProfileLogin";
 import type { ProfileUser } from "./features/profile/types";
+import { OnboardingPage } from "./pages/OnboardingPage";
 import { RatingPage } from "./pages/RatingPage";
 import { ResumePage } from "./pages/ResumePage";
 import { TestsPage } from "./pages/TestsPage";
@@ -64,6 +65,10 @@ function AppInner() {
     );
   }
 
+  if (user.profile.onboarded !== true) {
+    return <OnboardingPage />;
+  }
+
   const profileUser: ProfileUser | null = user
     ? {
         name:
@@ -72,6 +77,12 @@ function AppInner() {
           user.identities[0]?.display_name ||
           "Пользователь",
         avatarUrl: user.avatar_url || user.identities[0]?.avatar_url || "",
+        direction:
+          typeof user.profile.direction === "string"
+            ? user.profile.direction
+            : "",
+        grade:
+          typeof user.profile.grade === "string" ? user.profile.grade : "",
       }
     : null;
 
@@ -80,14 +91,17 @@ function AppInner() {
   const title =
     config.app.pages.find((p) => p.id === activePage)?.title ?? "Приложение";
   const isProfile = activePage === "profile";
-  const gridRows = isProfile
-    ? "grid-rows-[1fr_var(--spacing-nav)]"
-    : "grid-rows-[var(--spacing-topbar)_1fr_var(--spacing-nav)]";
+  const isBare = activePage === "tests" || activePage === "rating";
+  const gridRows =
+    isProfile || isBare
+      ? "grid-rows-[1fr]"
+      : "grid-rows-[var(--spacing-topbar)_1fr]";
 
   return (
     <VoiceProvider>
-      <div className={`grid h-full ${gridRows} bg-bg font-sans text-ink`}>
-        {!isProfile ? (
+      <div
+        className={`grid h-[100dvh] ${gridRows} overflow-hidden bg-bg font-sans text-ink`}>
+        {!isProfile && !isBare ? (
           <TopBar
             title={title}
             page={activePage}
@@ -102,7 +116,7 @@ function AppInner() {
             onNewResume={handleNewResume}
           />
         ) : null}
-        <main className="min-h-0 overflow-auto">
+        <main className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--spacing-nav)]">
           <AccessBanner />
           {activePage === "tests" ? <TestsPage /> : null}
           {activePage === "resume" ? (
@@ -124,6 +138,7 @@ function AppInner() {
             <ProfilePage
               user={profileUser}
               demo={demo}
+              onGoRating={() => setPage("rating")}
               onLogout={() => void logout()}
             />
           ) : null}

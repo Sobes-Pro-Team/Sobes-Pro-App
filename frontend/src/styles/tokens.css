@@ -1,27 +1,35 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-bg: #e8e8e8;
-  --color-bg-elevated: #f3f3f3;
-  --color-bg-panel: #dedede;
-  --color-ink: #222222;
-  --color-muted: #666666;
-  --color-line: #bdbdbd;
-  --color-bubble-user: #cfcfcf;
-  --color-bubble-ai: #d9d9d9;
-  --color-accent: #7a7a7a;
+  --color-bg: #f7f4ef;
+  --color-bg-elevated: #ffffff;
+  --color-bg-panel: #f3f0ea;
+  --color-ink: #1a1a1a;
+  --color-muted: #5f5854;
+  --color-line: #ebe7df;
+  --color-bubble-user: #d5eee3;
+  --color-bubble-ai: #f3f0ea;
+  --color-accent: #1b7f61;
   --color-accent-fg: #ffffff;
-  --color-danger: #8a3a3a;
-  --color-ok: #3a6a3a;
+  --color-danger: #d92d20;
+  --color-ok: #1b7f61;
+  --color-brand: #1b7f61;
+  --color-brand-soft: #70bfa1;
+  --color-mint: #d5eee3;
+  --color-peach: #fff0e6;
+  --color-orange: #ff8a3d;
+  --color-warm: #f3f0ea;
+  --color-beige: #ebe7df;
   --font-sans: 'Segoe UI', system-ui, sans-serif;
   --spacing-topbar: 56px;
-  --spacing-nav: 64px;
+  --spacing-nav: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 
 html,
 body,
 #root {
   height: 100%;
+  height: 100dvh;
   margin: 0;
 }
 
@@ -29,4 +37,5 @@ body {
   font-family: var(--font-sans);
   color: var(--color-ink);
   background: var(--color-bg);
+  overscroll-behavior: none;
 }

@@ -69,13 +69,13 @@ export function LeagueTable({ entries, group }: Props) {
             ) : null}
 
             <div
-              className={`flex items-center gap-2.5 rounded-2xl px-2 py-2 ${
+              className={`flex items-center gap-2 rounded-2xl px-2 py-1.5 sm:gap-2.5 sm:py-2 ${
                 entry.is_me ? 'bg-[#D5EEE3]' : 'bg-transparent'
               }`}>
-              <span className="w-6 shrink-0 text-right text-sm font-bold text-[#5F5854]">
+              <span className="w-5 shrink-0 text-right text-xs font-bold text-[#5F5854] sm:w-6 sm:text-sm">
                 {entry.rank}
               </span>
-              <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[#70BFA1] text-sm font-bold text-white">
+              <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full bg-[#70BFA1] text-xs font-bold text-white sm:h-8 sm:w-8 sm:text-sm">
                 {entry.avatar_url ? (
                   <img
                     src={entry.avatar_url}
@@ -86,10 +86,10 @@ export function LeagueTable({ entries, group }: Props) {
                   entry.initial
                 )}
               </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#1A1A1A]">
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#1A1A1A] sm:text-sm">
                 {entry.display_name}
               </span>
-              <span className="shrink-0 text-sm font-bold text-[#1A1A1A]">
+              <span className="shrink-0 whitespace-nowrap text-xs font-bold text-[#1A1A1A] sm:text-sm">
                 {formatPoints(entry.points)}
               </span>
             </div>

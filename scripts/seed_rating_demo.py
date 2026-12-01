@@ -15,10 +15,11 @@ os.environ.setdefault(
 )
 os.environ.setdefault("DEMO_MODE", "true")
 
-from sqlalchemy import delete, select  # noqa: E402
+from sqlalchemy import delete, func, select  # noqa: E402
 
+from app.core.config import settings  # noqa: E402
 from app.core.db.connection import database  # noqa: E402
-from app.core.db.models import User  # noqa: E402
+from app.core.db.models import TestAttempt, TestLanguage, TestSet, User  # noqa: E402
 from app.core.db.rating_models import (  # noqa: E402
     LeagueGroup,
     LeagueMember,
@@ -53,10 +54,14 @@ RIVALS = [
 
 
 async def main() -> None:
+    if settings.environment.lower() == "production" and os.environ.get("ALLOW_DEMO_SEED") != "1":
+        print("Refusing to seed demo league in production. Set ALLOW_DEMO_SEED=1 to override.")
+        return
     await database.start()
     try:
         demo = await ensure_demo_user(database)
-        week_start = week_start_for(datetime.now(timezone.utc))
+        now = datetime.now(timezone.utc)
+        week_start = week_start_for(now)
         async with database.session() as session:
             demo_user = await session.get(User, demo.id)
             if demo_user is None:
@@ -78,7 +83,7 @@ async def main() -> None:
                 session.add(
                     UserRating(
                         user_id=demo.id,
-                        total_points=124,
+                        total_points=412,
                         tests_completed=4,
                         correct_answers=32,
                         best_accuracy=90,
@@ -87,7 +92,51 @@ async def main() -> None:
                     )
                 )
             else:
-                demo_rating.total_points = max(demo_rating.total_points, 124)
+                demo_rating.total_points = max(demo_rating.total_points, 412)
+                demo_rating.tests_completed = max(
+                    demo_rating.tests_completed, 12
+                )
+                demo_rating.current_streak = max(
+                    demo_rating.current_streak, 3
+                )
+                demo_rating.longest_streak = max(
+                    demo_rating.longest_streak, 3
+                )
+                demo_rating.last_played_on = now.date()
+
+            for slug, correct in (("python", 9), ("java", 4), ("cpp", 3)):
+                language = await session.scalar(
+                    select(TestLanguage).where(TestLanguage.slug == slug)
+                )
+                if language is None:
+                    continue
+                test_set = await session.scalar(
+                    select(TestSet)
+                    .where(TestSet.language_id == language.id)
+                    .order_by(TestSet.position)
+                )
+                if test_set is None:
+                    continue
+                best = await session.scalar(
+                    select(func.max(TestAttempt.correct_count)).where(
+                        TestAttempt.user_id == demo.id,
+                        TestAttempt.language_id == language.id,
+                        TestAttempt.status == "finished",
+                    )
+                )
+                if int(best or 0) < correct:
+                    session.add(
+                        TestAttempt(
+                            user_id=demo.id,
+                            language_id=language.id,
+                            test_set_id=test_set.id,
+                            status="finished",
+                            correct_count=correct,
+                            answered_count=10,
+                            total_count=10,
+                            finished_at=now,
+                        )
+                    )
 
             await session.execute(
                 delete(LeagueMember).where(
