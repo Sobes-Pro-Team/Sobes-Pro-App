@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 
@@ -9,6 +11,7 @@ class LeagueOut(BaseModel):
 
 class RatingProfileOut(BaseModel):
     total_points: int
+    weekly_points: int
     tests_completed: int
     correct_answers: int
     best_accuracy: int
@@ -19,3 +22,5 @@ class RatingProfileOut(BaseModel):
     rank_delta: int | None
     tests_today: int
     daily_goal: int
+    week_end: datetime
+    opt_out: bool = False

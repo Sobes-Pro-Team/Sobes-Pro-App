@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ApiKeysPanel } from '../features/profile/ApiKeysPanel'
+import { LeagueSettings } from '../features/profile/LeagueSettings'
 import { ProfileHome } from '../features/profile/ProfileHome'
 import { ProfileLogin } from '../features/profile/ProfileLogin'
 import { ProfilePlaceholder } from '../features/profile/ProfilePlaceholder'
@@ -11,7 +12,7 @@ type Props = {
 	onLogout: () => void
 }
 
-type ProfileView = 'home' | 'settings' | 'about' | 'keys'
+type ProfileView = 'home' | 'settings' | 'about' | 'keys' | 'league'
 
 export function ProfilePage({ user, demo = false, onLogout }: Props) {
 	const [view, setView] = useState<ProfileView>('home')
@@ -34,6 +35,10 @@ export function ProfilePage({ user, demo = false, onLogout }: Props) {
 		return <ApiKeysPanel onBack={back} />
 	}
 
+	if (view === 'league') {
+		return <LeagueSettings onBack={back} />
+	}
+
 	return (
 		<ProfileHome
 			user={user}
@@ -41,6 +46,7 @@ export function ProfilePage({ user, demo = false, onLogout }: Props) {
 			onOpenSettings={() => setView('settings')}
 			onOpenAbout={() => setView('about')}
 			onOpenKeys={() => setView('keys')}
+			onOpenLeague={() => setView('league')}
 			onLogout={() => {
 				setView('home')
 				onLogout()

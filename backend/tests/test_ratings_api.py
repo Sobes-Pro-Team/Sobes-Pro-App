@@ -10,7 +10,13 @@ from app.core.db.models import (
     TestSet as SetModel,
     User,
 )
-from app.core.db.rating_models import RatingEvent, UserRating
+from app.core.db.rating_models import (
+    LeagueGroup,
+    LeagueMember,
+    RatingEvent,
+    UserRating,
+)
+from app.modules.rating.weeks import week_start_for
 
 TEST_USER_ID = UUID("00000000-0000-0000-0000-000000000001")
 RIVAL_USER_ID = UUID("00000000-0000-0000-0000-000000000002")
@@ -65,6 +71,9 @@ async def test_finish_awards_points_and_is_idempotent(client, db) -> None:
         "correct": 20,
         "completion": 10,
         "first_of_day": 5,
+        "difficulty": 1.0,
+        "repeat": 1.0,
+        "daily_cap": 1.0,
         "multiplier": 1.0,
     }
     assert result["total_points"] == 35
@@ -138,8 +147,8 @@ async def test_streak_multiplier_and_same_day_bonus(client, db) -> None:
     ).json()
 
     assert second_result["points_breakdown"]["first_of_day"] == 0
-    assert second_result["points_earned"] == 33
-    assert second_result["total_points"] == 67
+    assert second_result["points_earned"] == 17
+    assert second_result["total_points"] == 51
     assert second_result["streak_days"] == 3
 
 
@@ -200,6 +209,7 @@ async def test_expired_streak_is_not_shown(client, db) -> None:
 async def test_rank_delta_against_yesterday(client, db) -> None:
     now = datetime.now(timezone.utc)
     yesterday = now - timedelta(days=1)
+    week_start = week_start_for(now)
 
     async with db.session() as session:
         language = await session.scalar(select(LanguageModel))
@@ -231,12 +241,39 @@ async def test_rank_delta_against_yesterday(client, db) -> None:
         session.add_all([old_attempt, rival_attempt])
         await session.flush()
 
+        group = LeagueGroup(
+            week_start=week_start,
+            league="bronze",
+            slot=1,
+        )
+        session.add(group)
+        await session.flush()
+        session.add_all(
+            [
+                LeagueMember(
+                    group_id=group.id,
+                    user_id=TEST_USER_ID,
+                    week_start=week_start,
+                    points=40,
+                ),
+                LeagueMember(
+                    group_id=group.id,
+                    user_id=RIVAL_USER_ID,
+                    week_start=week_start,
+                    points=50,
+                ),
+            ]
+        )
+
         session.add_all(
             [
                 RatingEvent(
                     user_id=TEST_USER_ID,
                     attempt_id=old_attempt.id,
                     language_id=language.id,
+                    test_set_id=test_set.id,
+                    source="test",
+                    week_start=week_start,
                     points=40,
                     correct_points=8,
                     completion_bonus=10,
@@ -251,6 +288,9 @@ async def test_rank_delta_against_yesterday(client, db) -> None:
                     user_id=RIVAL_USER_ID,
                     attempt_id=rival_attempt.id,
                     language_id=language.id,
+                    test_set_id=test_set.id,
+                    source="test",
+                    week_start=week_start,
                     points=50,
                     correct_points=30,
                     completion_bonus=10,

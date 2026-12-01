@@ -6,8 +6,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.connection import Database
-from app.core.db.models import TestAttempt
+from app.core.db.models import TestAttempt, TestSet
 from app.core.db.rating_models import RatingEvent, UserRating
+from app.modules.rating.service import LeagueService, LeagueSummary
+from app.modules.rating.weeks import day_bounds, week_start_for
 from app.modules.tests import scoring
 from app.modules.tests.rating_repository import RatingRepository
 from app.modules.tests.rating_schemas import LeagueOut, RatingProfileOut
@@ -19,18 +21,16 @@ class AttemptAward:
     correct_points: int
     completion_bonus: int
     daily_bonus: int
+    difficulty_bp: int
+    repeat_bp: int
+    daily_cap_bp: int
     multiplier_bp: int
     streak_days: int
     total_points: int
+    weekly_points: int
     league: LeagueOut
     league_rank: int
     rank_delta: int | None
-
-
-def _utc_day_start(moment: datetime) -> datetime:
-    return moment.astimezone(timezone.utc).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
 
 
 def _league_out(league: scoring.League) -> LeagueOut:
@@ -58,6 +58,7 @@ class RatingService:
     def __init__(self, database: Database) -> None:
         self.db = database
         self.repo = RatingRepository()
+        self.leagues = LeagueService(database)
 
     async def profile(self, user_id: UUID) -> RatingProfileOut:
         async with self.db.session() as session:
@@ -73,16 +74,16 @@ class RatingService:
             return await self._award_from_event(session, attempt, existing)
 
         now = datetime.now(timezone.utc)
-        day_start = _utc_day_start(now)
+        day_start, day_end = day_bounds(now)
         if attempt.answered_count <= 0:
-            return await self._empty_award(session, attempt, day_start)
+            return await self._empty_award(session, attempt, now)
 
         today = now.date()
-        tests_today = await self.repo.count_events_between(
+        tests_today = await self.repo.count_test_events_between(
             session,
             attempt.user_id,
             day_start,
-            day_start + timedelta(days=1),
+            day_end,
         )
         rating = await self.repo.get_rating(
             session, attempt.user_id, for_update=True
@@ -91,6 +92,14 @@ class RatingService:
             rating = self.repo.add_rating(session, attempt.user_id)
             await session.flush()
 
+        test_set = await session.get(TestSet, attempt.test_set_id)
+        difficulty = test_set.difficulty if test_set else "easy"
+        repeat_index = await self.leagues.repo.count_test_set_events(
+            session, attempt.user_id, attempt.test_set_id
+        )
+        daily_before = await self.leagues.repo.sum_points_between(
+            session, attempt.user_id, day_start, day_end
+        )
         streak = _next_streak(rating, today)
         breakdown = scoring.calculate(
             correct_count=attempt.correct_count,
@@ -98,16 +107,26 @@ class RatingService:
             answered_count=attempt.answered_count,
             first_test_of_day=tests_today == 0,
             streak_days=streak,
+            difficulty=difficulty,
+            repeat_index=repeat_index,
+            daily_points_before=daily_before,
         )
+        week_start = week_start_for(now)
         event = RatingEvent(
             user_id=attempt.user_id,
             attempt_id=attempt.id,
+            test_set_id=attempt.test_set_id,
             language_id=attempt.language_id,
+            source="test",
+            week_start=week_start,
             points=breakdown.points,
             correct_points=breakdown.correct_points,
             completion_bonus=breakdown.completion_bonus,
             daily_bonus=breakdown.daily_bonus,
-            streak_multiplier_bp=breakdown.multiplier_bp,
+            difficulty_bp=breakdown.difficulty_bp,
+            repeat_multiplier_bp=breakdown.repeat_bp,
+            daily_cap_bp=breakdown.daily_cap_bp,
+            streak_multiplier_bp=breakdown.streak_bp,
             streak_days=streak,
             correct_count=attempt.correct_count,
             total_count=attempt.total_count,
@@ -123,7 +142,16 @@ class RatingService:
             return await self._award_from_event(session, attempt, existing)
 
         self._apply_rating(rating, attempt, breakdown, streak, today)
+        bonus_points = await self._award_milestones(
+            session, rating, attempt.user_id, streak, now, week_start
+        )
         await session.flush()
+        summary = await self.leagues.add_points(
+            session,
+            attempt.user_id,
+            breakdown.points + bonus_points,
+            now,
+        )
         return await self._award_from_values(
             session,
             attempt.user_id,
@@ -131,10 +159,13 @@ class RatingService:
             correct_points=breakdown.correct_points,
             completion_bonus=breakdown.completion_bonus,
             daily_bonus=breakdown.daily_bonus,
-            multiplier_bp=breakdown.multiplier_bp,
+            difficulty_bp=breakdown.difficulty_bp,
+            repeat_bp=breakdown.repeat_bp,
+            daily_cap_bp=breakdown.daily_cap_bp,
+            multiplier_bp=breakdown.streak_bp,
             streak_days=streak,
             total_points=rating.total_points,
-            day_start=day_start,
+            summary=summary,
         )
 
     async def _profile(
@@ -143,39 +174,41 @@ class RatingService:
         user_id: UUID,
     ) -> RatingProfileOut:
         now = datetime.now(timezone.utc)
-        day_start = _utc_day_start(now)
+        day_start, day_end = day_bounds(now)
         rating = await self.repo.get_rating(session, user_id)
-        tests_today = await self.repo.count_events_between(
+        tests_today = await self.repo.count_test_events_between(
             session,
             user_id,
             day_start,
-            day_start + timedelta(days=1),
+            day_end,
         )
-        total = rating.total_points if rating else 0
+        summary = await self.leagues.summary(session, user_id, now)
         streak = _display_streak(rating, now.date())
-        rank = await self.repo.rank_in_league(session, user_id, total)
-        delta = await self._rank_delta(session, user_id, rank, day_start)
         return RatingProfileOut(
-            total_points=total,
+            total_points=rating.total_points if rating else 0,
+            weekly_points=summary.weekly_points,
             tests_completed=rating.tests_completed if rating else 0,
             correct_answers=rating.correct_answers if rating else 0,
             best_accuracy=rating.best_accuracy if rating else 0,
             streak_days=streak,
             streak_multiplier=scoring.streak_multiplier_bp(streak) / 100,
-            league=_league_out(scoring.league_for_points(total)),
-            league_rank=rank,
-            rank_delta=delta,
+            league=_league_out(summary.league),
+            league_rank=summary.rank or 0,
+            rank_delta=summary.rank_delta,
             tests_today=tests_today,
             daily_goal=scoring.DAILY_GOAL,
+            week_end=summary.week_end,
+            opt_out=summary.opt_out,
         )
 
     async def _empty_award(
         self,
         session: AsyncSession,
         attempt: TestAttempt,
-        day_start: datetime,
+        now: datetime,
     ) -> AttemptAward:
         rating = await self.repo.get_rating(session, attempt.user_id)
+        summary = await self.leagues.summary(session, attempt.user_id, now)
         return await self._award_from_values(
             session,
             attempt.user_id,
@@ -183,10 +216,13 @@ class RatingService:
             correct_points=0,
             completion_bonus=0,
             daily_bonus=0,
+            difficulty_bp=100,
+            repeat_bp=100,
+            daily_cap_bp=100,
             multiplier_bp=100,
             streak_days=rating.current_streak if rating else 0,
             total_points=rating.total_points if rating else 0,
-            day_start=day_start,
+            summary=summary,
         )
 
     async def _award_from_event(
@@ -196,6 +232,9 @@ class RatingService:
         event: RatingEvent,
     ) -> AttemptAward:
         rating = await self.repo.get_rating(session, attempt.user_id)
+        summary = await self.leagues.summary(
+            session, attempt.user_id, datetime.now(timezone.utc)
+        )
         return await self._award_from_values(
             session,
             attempt.user_id,
@@ -203,10 +242,13 @@ class RatingService:
             correct_points=event.correct_points,
             completion_bonus=event.completion_bonus,
             daily_bonus=event.daily_bonus,
+            difficulty_bp=event.difficulty_bp,
+            repeat_bp=event.repeat_multiplier_bp,
+            daily_cap_bp=event.daily_cap_bp,
             multiplier_bp=event.streak_multiplier_bp,
             streak_days=event.streak_days,
             total_points=rating.total_points if rating else event.points,
-            day_start=_utc_day_start(datetime.now(timezone.utc)),
+            summary=summary,
         )
 
     async def _award_from_values(
@@ -218,42 +260,73 @@ class RatingService:
         correct_points: int,
         completion_bonus: int,
         daily_bonus: int,
+        difficulty_bp: int,
+        repeat_bp: int,
+        daily_cap_bp: int,
         multiplier_bp: int,
         streak_days: int,
         total_points: int,
-        day_start: datetime,
+        summary: LeagueSummary,
     ) -> AttemptAward:
-        rank = await self.repo.rank_in_league(session, user_id, total_points)
-        delta = await self._rank_delta(session, user_id, rank, day_start)
         return AttemptAward(
             points=points,
             correct_points=correct_points,
             completion_bonus=completion_bonus,
             daily_bonus=daily_bonus,
+            difficulty_bp=difficulty_bp,
+            repeat_bp=repeat_bp,
+            daily_cap_bp=daily_cap_bp,
             multiplier_bp=multiplier_bp,
             streak_days=streak_days,
             total_points=total_points,
-            league=_league_out(scoring.league_for_points(total_points)),
-            league_rank=rank,
-            rank_delta=delta,
+            weekly_points=summary.weekly_points,
+            league=_league_out(summary.league),
+            league_rank=summary.rank or 0,
+            rank_delta=summary.rank_delta,
         )
 
-    async def _rank_delta(
+    async def _award_milestones(
         self,
         session: AsyncSession,
+        rating: UserRating,
         user_id: UUID,
-        current_rank: int,
-        day_start: datetime,
-    ) -> int | None:
-        if not await self.repo.has_events_before(session, user_id, day_start):
-            return None
-        prior_points = await self.repo.sum_points_before(
-            session, user_id, day_start
-        )
-        prior_rank = await self.repo.rank_in_league_before(
-            session, prior_points, day_start
-        )
-        return prior_rank - current_rank
+        streak: int,
+        now: datetime,
+        week_start: date,
+    ) -> int:
+        bonus = 0
+        for days, points in ((7, 30), (30, 100)):
+            if streak != days:
+                continue
+            key = f"streak-{days}:{user_id}"
+            if await self.repo.get_event_by_dedupe(session, key):
+                continue
+            event = RatingEvent(
+                user_id=user_id,
+                source="streak",
+                dedupe_key=key,
+                week_start=week_start,
+                points=points,
+                correct_points=0,
+                completion_bonus=0,
+                daily_bonus=0,
+                difficulty_bp=100,
+                repeat_multiplier_bp=100,
+                daily_cap_bp=100,
+                streak_multiplier_bp=100,
+                streak_days=streak,
+                correct_count=0,
+                total_count=0,
+            )
+            try:
+                async with session.begin_nested():
+                    self.repo.add_event(session, event)
+                    await session.flush()
+            except IntegrityError:
+                continue
+            rating.total_points += points
+            bonus += points
+        return bonus
 
     def _apply_rating(
         self,

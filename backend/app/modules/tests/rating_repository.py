@@ -20,6 +20,17 @@ class RatingRepository:
             select(RatingEvent).where(RatingEvent.attempt_id == attempt_id)
         )
 
+    async def get_event_by_dedupe(
+        self,
+        session: AsyncSession,
+        dedupe_key: str,
+    ) -> RatingEvent | None:
+        return await session.scalar(
+            select(RatingEvent).where(
+                RatingEvent.dedupe_key == dedupe_key
+            )
+        )
+
     async def get_rating(
         self,
         session: AsyncSession,
@@ -55,6 +66,25 @@ class RatingRepository:
             .select_from(RatingEvent)
             .where(
                 RatingEvent.user_id == user_id,
+                RatingEvent.created_at >= start,
+                RatingEvent.created_at < end,
+            )
+        )
+        return int(count or 0)
+
+    async def count_test_events_between(
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        start: datetime,
+        end: datetime,
+    ) -> int:
+        count = await session.scalar(
+            select(func.count())
+            .select_from(RatingEvent)
+            .where(
+                RatingEvent.user_id == user_id,
+                RatingEvent.source == "test",
                 RatingEvent.created_at >= start,
                 RatingEvent.created_at < end,
             )

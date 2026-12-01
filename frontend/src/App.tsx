@@ -9,6 +9,7 @@ import { InterviewPage } from "./pages/InterviewPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ProfileLogin } from "./features/profile/ProfileLogin";
 import type { ProfileUser } from "./features/profile/types";
+import { RatingPage } from "./pages/RatingPage";
 import { ResumePage } from "./pages/ResumePage";
 import { TestsPage } from "./pages/TestsPage";
 import { VoiceProvider } from "./speech/VoiceContext";
@@ -115,6 +116,9 @@ function AppInner() {
               key={`${activeChatId ?? "new"}-${newChatNonce}`}
               chatId={activeChatId}
             />
+          ) : null}
+          {activePage === "rating" ? (
+            <RatingPage onGoTests={() => setPage("tests")} />
           ) : null}
           {isProfile && profileUser ? (
             <ProfilePage

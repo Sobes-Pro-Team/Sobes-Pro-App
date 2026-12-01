@@ -13,7 +13,13 @@ from app.core.db.models import (
     TestQuestion,
     TestSet,
 )
-from app.core.db.rating_models import RatingEvent, UserRating
+from app.core.db.rating_models import (
+    LeagueGroup,
+    LeagueMember,
+    RatingEvent,
+    UserLeagueState,
+    UserRating,
+)
 
 
 DATA_FILE = Path(__file__).parent / "data" / "tests.json"
@@ -22,6 +28,9 @@ DATA_FILE = Path(__file__).parent / "data" / "tests.json"
 async def seed_test_catalog(database: Database, *, reset: bool = False) -> None:
     async with database.session() as session:
         if reset:
+            await session.execute(delete(LeagueMember))
+            await session.execute(delete(LeagueGroup))
+            await session.execute(delete(UserLeagueState))
             await session.execute(delete(RatingEvent))
             await session.execute(delete(UserRating))
             await session.execute(delete(TestAttemptAnswer))
@@ -48,9 +57,15 @@ async def seed_test_catalog(database: Database, *, reset: bool = False) -> None:
             await session.flush()
 
             for set_index, set_data in enumerate(language_data["test_sets"]):
+                difficulty = set_data.get("difficulty") or (
+                    ("easy", "easy", "medium", "medium", "hard")[
+                        min(set_index, 4)
+                    ]
+                )
                 test_set = TestSet(
                     language_id=language.id,
                     title=set_data.get("title") or f"Тест {set_index + 1}",
+                    difficulty=difficulty,
                     position=set_index,
                 )
                 session.add(test_set)

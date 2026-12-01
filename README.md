@@ -130,6 +130,13 @@ https://localhost:5273. `DEMO_MODE=true` автоматически открыв
 API_PORT=8010 ./scripts/dev.sh
 ```
 
+Для просмотра заполненной недельной лиги в демо:
+
+```bash
+cd backend
+uv run python ../scripts/seed_rating_demo.py
+```
+
 ### Backend
 
 ```bash
@@ -162,6 +169,7 @@ npm run dev
 - `/api/v1/interviews/*` — интервью и история чатов.
 - `/api/v1/resumes/*` — загрузка, анализ и история резюме.
 - `/api/v1/tests/*` — тесты, попытки и рейтинг (`/tests/rating/me`).
+- `/api/v1/rating/*` — недельная лига, intro и отказ от лиг.
 - `/api/v1/profile/*` — профиль.
 
 Проверки:
@@ -203,6 +211,7 @@ Uvicorn worker; при масштабировании нужен Redis.
 ## Текущий статус
 
 - AI, интервью, резюме и тесты работают через backend.
+- Недельные лиги: группы до 20, повышение/понижение, отдельная вкладка «Рейтинг».
 - Баллы за тесты копятся в `rating_events`, агрегат и место в лиге — в `user_ratings`.
 - PostgreSQL подключён, схема управляется Alembic.
 - Авторизация через Google и Telegram, сессия в HttpOnly cookie.

@@ -207,6 +207,7 @@ class TestSet(Base):
         index=True,
     )
     title: Mapped[str] = mapped_column(String(64))
+    difficulty: Mapped[str] = mapped_column(String(16), default="easy")
     position: Mapped[int] = mapped_column(Integer, default=0)
 
 

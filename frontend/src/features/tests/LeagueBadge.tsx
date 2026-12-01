@@ -15,8 +15,8 @@ export function LeagueBadge({ league, rank, delta }: Props) {
         <span className="truncate">{league.title}</span>
       </span>
       <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-[#1B7F61]">
-        {formatPlace(rank)}
-        {delta !== null && delta !== 0 ? (
+        {rank > 0 ? formatPlace(rank) : 'вне лиг'}
+        {rank > 0 && delta !== null && delta !== 0 ? (
           <span
             className={
               delta > 0 ? 'text-[#1B7F61]' : 'text-[#C2410C]'

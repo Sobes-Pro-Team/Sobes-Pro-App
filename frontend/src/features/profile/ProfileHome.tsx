@@ -8,6 +8,7 @@ type Props = {
 	onOpenSettings: () => void
 	onOpenAbout: () => void
 	onOpenKeys: () => void
+	onOpenLeague: () => void
 	onLogout: () => void
 }
 
@@ -20,6 +21,7 @@ export function ProfileHome({
 	onOpenSettings,
 	onOpenAbout,
 	onOpenKeys,
+	onOpenLeague,
 	onLogout,
 }: Props) {
 	const [menuOpen, setMenuOpen] = useState(false)
@@ -62,6 +64,13 @@ export function ProfileHome({
 
 				{menuOpen ? (
 					<div className="absolute right-3 top-full z-20 mt-1 grid w-52 gap-1 rounded-2xl border border-[#e5e2dc] bg-white p-1.5 shadow-lg">
+						<button
+							type="button"
+							className={menuItemClass}
+							onClick={() => choose(onOpenLeague)}
+						>
+							Лиги
+						</button>
 						<button
 							type="button"
 							className={menuItemClass}

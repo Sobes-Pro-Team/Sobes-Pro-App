@@ -13,6 +13,7 @@ from app.modules.interviews.service import InterviewService
 from app.modules.resumes.ai import ResumeAi
 from app.modules.resumes.repository_sql import SqlResumeRepository
 from app.modules.resumes.service import ResumeService
+from app.modules.rating.service import LeagueService
 from app.modules.tests.rating_service import RatingService
 from app.modules.tests.service import TestService
 
@@ -63,6 +64,10 @@ def get_resume_service(
 
 def get_rating_service() -> RatingService:
     return RatingService(database)
+
+
+def get_league_service() -> LeagueService:
+    return LeagueService(database)
 
 
 def get_test_service(

@@ -13,6 +13,7 @@ export function RatingChips({ rating }: Props) {
   const points = rating?.total_points ?? 0
   const league = rating?.league.short ?? 'Бронза'
   const rank = rating?.league_rank ?? 1
+  const rankLabel = rating?.opt_out ? 'вне лиг' : formatPlace(rank)
 
   return (
     <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -26,7 +27,7 @@ export function RatingChips({ rating }: Props) {
       </span>
       <span
         className={`${chipClass} border border-[#9ED8C2] bg-[#E3EFEB] text-[#1B7F61]`}>
-        {league} · {formatPlace(rank)}
+        {league} · {rankLabel}
         <span aria-hidden className="text-base leading-none">
           ›
         </span>

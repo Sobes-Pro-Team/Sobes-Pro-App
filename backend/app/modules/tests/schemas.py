@@ -70,6 +70,9 @@ class TestPointsBreakdown(BaseModel):
     correct: int
     completion: int
     first_of_day: int
+    difficulty: float = 1.0
+    repeat: float = 1.0
+    daily_cap: float = 1.0
     multiplier: float
 
 
@@ -82,6 +85,7 @@ class TestResultOut(BaseModel):
     points_earned: int
     points_breakdown: TestPointsBreakdown
     total_points: int
+    weekly_points: int = 0
     streak_days: int
     league: LeagueOut
     league_rank: int

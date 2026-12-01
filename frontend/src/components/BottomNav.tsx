@@ -14,6 +14,10 @@ const icons: Record<string, { active: string; inactive: string }> = {
     active: publicUrl("icons/interview-active.png"),
     inactive: publicUrl("icons/interview-inactive.png"),
   },
+  rating: {
+    active: publicUrl("icons/rating-active.png"),
+    inactive: publicUrl("icons/rating-inactive.png"),
+  },
   profile: {
     active: publicUrl("icons/profile-active.png"),
     inactive: publicUrl("icons/profile-inactive.png"),
@@ -29,7 +33,12 @@ type Props = {
 };
 
 export function BottomNav({ active, onChange, pages }: Props) {
-  const columns = pages.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4";
+  const columns =
+    pages.length === 3
+      ? "sm:grid-cols-3"
+      : pages.length === 5
+        ? "sm:grid-cols-5"
+        : "sm:grid-cols-4";
 
   return (
     <nav
@@ -48,8 +57,8 @@ export function BottomNav({ active, onChange, pages }: Props) {
             type="button"
             onClick={() => onChange(page.id)}
             className={`
-              relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 
-              py-2 px-3 sm:px-4 rounded-2xl transition-all duration-200 border-0 font-sans text-xs sm:text-sm cursor-pointer
+              relative flex flex-1 min-w-0 basis-0 flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2
+              py-2 px-1 sm:px-2 rounded-2xl transition-all duration-200 border-0 font-sans text-[0.65rem] sm:text-sm cursor-pointer
               ${
                 isActive ?
                   "bg-white sm:bg-bg-panel font-semibold text-[#ff5722] sm:text-ink shadow-sm"
@@ -59,10 +68,10 @@ export function BottomNav({ active, onChange, pages }: Props) {
             <img
               src={isActive ? pageIcons.active : pageIcons.inactive}
               alt={page.title}
-              className="w-6 h-6 sm:w-5 sm:h-5 object-contain transition-transform"
+              className="w-5 h-5 sm:w-5 sm:h-5 object-contain transition-transform"
             />
 
-            <span className="truncate">{page.title}</span>
+            <span className="w-full truncate text-center sm:w-auto">{page.title}</span>
           </button>
         );
       })}

@@ -18,6 +18,17 @@ export function ResultPointsCard({ pointsEarned, breakdown }: Props) {
     terms.push(`${breakdown.first_of_day} первый тест дня`)
   }
 
+  const modifiers: string[] = []
+  if (breakdown.difficulty !== 1) {
+    modifiers.push(`сложность ${formatMultiplier(breakdown.difficulty)}`)
+  }
+  if (breakdown.repeat !== 1) {
+    modifiers.push(`повтор ${formatMultiplier(breakdown.repeat)}`)
+  }
+  if (breakdown.daily_cap !== 1) {
+    modifiers.push(`потолок ${formatMultiplier(breakdown.daily_cap)}`)
+  }
+
   return (
     <div className="grid gap-1.5 rounded-2xl border border-[#9ED8C2] bg-[#EAF6F1] px-4 py-3.5 text-left">
       <div className="flex items-start justify-between gap-3">
@@ -33,6 +44,11 @@ export function ResultPointsCard({ pointsEarned, breakdown }: Props) {
       <p className="m-0 text-xs leading-relaxed text-[#4D7C6C]">
         {terms.length ? terms.join(' + ') : 'Начислений пока нет'}
       </p>
+      {modifiers.length ? (
+        <p className="m-0 text-xs text-[#4D7C6C]">
+          {modifiers.join(' · ')}
+        </p>
+      ) : null}
     </div>
   )
 }

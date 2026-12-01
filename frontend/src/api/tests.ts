@@ -54,6 +54,9 @@ export type TestPointsBreakdown = {
   correct: number
   completion: number
   first_of_day: number
+  difficulty: number
+  repeat: number
+  daily_cap: number
   multiplier: number
 }
 
@@ -66,6 +69,7 @@ export type TestResult = {
   points_earned: number
   points_breakdown: TestPointsBreakdown
   total_points: number
+  weekly_points: number
   streak_days: number
   league: { code: string; title: string; short: string }
   league_rank: number

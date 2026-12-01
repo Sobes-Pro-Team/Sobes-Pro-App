@@ -1,4 +1,4 @@
-export type PageId = 'tests' | 'resume' | 'interview' | 'profile'
+export type PageId = 'tests' | 'resume' | 'interview' | 'rating' | 'profile'
 
 export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(
   /\/$/,
@@ -10,6 +10,7 @@ export const appConfig = {
     { id: 'tests' as const, title: 'Тесты' },
     { id: 'resume' as const, title: 'Резюме' },
     { id: 'interview' as const, title: 'Интервью' },
+    { id: 'rating' as const, title: 'Рейтинг' },
     { id: 'profile' as const, title: 'Профиль' },
   ],
   defaultPage: 'interview' as PageId,

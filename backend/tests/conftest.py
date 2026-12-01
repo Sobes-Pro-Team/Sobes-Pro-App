@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.core.config import Settings, settings
 from app.core.db.connection import database
-from app.core.db.models import Base, User
+from app.core.db.models import Base, TestSet, User
 from app.core.db.schema import ensure_schema
 from app.core.limits import RateLimiter
 from app.main import app
@@ -53,6 +53,8 @@ async def db():
             )
         )
     await seed_test_catalog(database)
+    async with database.session() as session:
+        await session.execute(TestSet.__table__.update().values(difficulty="easy"))
     try:
         yield database
     finally:
