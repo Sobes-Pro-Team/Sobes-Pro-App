@@ -20,6 +20,7 @@ from app.core.db.rating_models import (
     UserLeagueState,
     UserRating,
 )
+from app.core.db.pro_interest_models import ProInterest
 
 
 DATA_FILE = Path(__file__).parent / "data" / "tests.json"
@@ -31,6 +32,7 @@ async def seed_test_catalog(database: Database, *, reset: bool = False) -> None:
             await session.execute(delete(LeagueMember))
             await session.execute(delete(LeagueGroup))
             await session.execute(delete(UserLeagueState))
+            await session.execute(delete(ProInterest))
             await session.execute(delete(RatingEvent))
             await session.execute(delete(UserRating))
             await session.execute(delete(TestAttemptAnswer))

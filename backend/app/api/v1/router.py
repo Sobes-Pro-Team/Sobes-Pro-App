@@ -5,6 +5,7 @@ from app.api.v1.endpoints import (
     auth,
     health,
     interviews,
+    pro_interest,
     profile,
     rating_league,
     ratings,
@@ -23,4 +24,7 @@ api_router.include_router(tests.router, prefix="/tests", tags=["tests"])
 api_router.include_router(ratings.router, prefix="/tests", tags=["ratings"])
 api_router.include_router(
     rating_league.router, prefix="/rating", tags=["rating"]
+)
+api_router.include_router(
+    pro_interest.router, tags=["pro-interest"]
 )

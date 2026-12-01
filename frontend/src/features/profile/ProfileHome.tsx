@@ -9,6 +9,11 @@ import {
   getTestLanguages,
   type TestLanguage,
 } from '../../api/tests'
+import {
+  clickProInterest,
+  getProInterestSummary,
+  type ProInterestSummary,
+} from '../../api/proInterest'
 import { formatPlace, pluralize } from '../tests/formatPoints'
 import type { ProfileUser } from './types'
 
@@ -59,6 +64,9 @@ export function ProfileHome({
   const [optOut, setOptOut] = useState(false)
   const [savingLeague, setSavingLeague] = useState(false)
   const [leagueError, setLeagueError] = useState('')
+  const [proInterest, setProInterest] = useState<ProInterestSummary | null>(null)
+  const [proBusy, setProBusy] = useState(false)
+  const [proError, setProError] = useState('')
   const { saveProfile } = useAuth()
 
   useEffect(() => {
@@ -66,10 +74,12 @@ export function ProfileHome({
     Promise.all([
       getMyRating().catch(() => null),
       getTestLanguages().catch(() => []),
-    ]).then(([ratingData, languageData]) => {
+      getProInterestSummary().catch(() => null),
+    ]).then(([ratingData, languageData, proData]) => {
       if (cancelled) return
       setRating(ratingData)
       setLanguages(languageData)
+      setProInterest(proData)
       setOptOut(Boolean(ratingData?.opt_out))
     })
     return () => {
@@ -111,6 +121,24 @@ export function ProfileHome({
       )
     } finally {
       setSavingLeague(false)
+    }
+  }
+
+  async function handleProInterest() {
+    if (proBusy || proInterest?.clicked) return
+    setProBusy(true)
+    setProError('')
+    try {
+      const next = await clickProInterest('profile_card')
+      setProInterest(next)
+    } catch (error) {
+      setProError(
+        error instanceof Error
+          ? error.message
+          : 'Не удалось сохранить интерес',
+      )
+    } finally {
+      setProBusy(false)
     }
   }
 
@@ -336,21 +364,42 @@ export function ProfileHome({
           </div>
         </section>
 
-        <button
-          type="button"
-          onClick={onOpenPro}
-          className="mt-3 w-full rounded-2xl bg-[#FFF0E6] p-3.5 text-left"
-        >
-          <div className="text-sm font-bold text-[#8A4B2A]">
-            Бесплатный план
+        <div className="mt-3 grid gap-2.5 rounded-2xl bg-[#FFF0E6] p-3.5 text-left">
+          <div>
+            <div className="text-sm font-bold text-[#8A4B2A]">
+              Бесплатный план
+            </div>
+            <p className="m-0 mt-1 text-xs leading-relaxed text-[#8A4B2A]">
+              Сейчас всё бесплатно
+            </p>
           </div>
-          <p className="m-0 mt-1 text-xs leading-relaxed text-[#8A4B2A]">
-            Сейчас всё бесплатно
-          </p>
-          <span className="mt-1 inline-block text-xs font-semibold text-[#1B7F61]">
+          <button
+            type="button"
+            disabled={proBusy || Boolean(proInterest?.clicked)}
+            onClick={() => void handleProInterest()}
+            className={`w-full cursor-pointer rounded-full border-0 py-3 text-sm font-bold transition-colors disabled:cursor-default ${
+              proInterest?.clicked
+                ? 'bg-[#D5EEE3] text-[#1B7F61]'
+                : 'bg-[#1B7F61] text-white hover:bg-[#166A51]'
+            }`}
+          >
+            {proInterest?.clicked
+              ? 'Вы в списке ✓'
+              : proBusy
+                ? 'Сохраняю…'
+                : 'Хочу Pro'}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenPro}
+            className="justify-self-start cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-[#1B7F61]"
+          >
             Узнать про Pro →
-          </span>
-        </button>
+          </button>
+          {proError ? (
+            <p className="m-0 text-xs text-danger">{proError}</p>
+          ) : null}
+        </div>
 
         {isDemo ? (
           <p className="m-0 mt-4 text-center text-[0.65rem] text-muted">

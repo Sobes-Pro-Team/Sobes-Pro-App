@@ -176,6 +176,7 @@ npm run dev
 - Проверить `AI_CORS_ORIGINS`, `TELEGRAM_REDIRECT_URI`, `APP_PUBLIC_URL`.
 - Задать сильные `SESSION_SECRET` и `POSTGRES_PASSWORD`.
 - Убедиться, что пароль PostgreSQL совпадает с существующим volume `pgdata`.
+- `ADMIN_USER_IDS` — UUID администраторов через запятую. Даёт доступ к `/api/v1/admin/pro-interest` и CSV.
 - Применить миграции: `docker compose up -d` (API сам выполнит `alembic upgrade head`).
 - Проверить: `curl -fsS https://your-domain/ready`.
 
@@ -190,6 +191,8 @@ npm run dev
 - `/api/v1/resumes/*` — загрузка, анализ и история резюме.
 - `/api/v1/tests/*` — тесты, попытки и рейтинг (`/tests/rating/me`).
 - `/api/v1/rating/*` — недельная лига, intro и отказ от лиг.
+- `/api/v1/pro-interest/*` — Fake Door «Хочу Pro».
+- `/api/v1/admin/pro-interest*` — список нажавших и CSV, только для `ADMIN_USER_IDS`.
 - `/api/v1/profile/*` — профиль.
 
 Проверки:
