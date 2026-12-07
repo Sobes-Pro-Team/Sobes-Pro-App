@@ -14,6 +14,12 @@ export type AuthUser = {
   avatar_url: string | null
   profile: Record<string, unknown>
   identities: AuthIdentity[]
+  email: string | null
+  email_verified: boolean
+  has_password: boolean
+  consent_version: string | null
+  consent_required_version: string
+  consent_accepted: boolean
 }
 
 export type ProfileUpdate = {
@@ -73,12 +79,19 @@ export async function loginWithGoogle(credential: string): Promise<AuthUser> {
 export async function registerWithEmail(
   email: string,
   password: string,
+  acceptConsent: boolean,
+  consentVersion: string,
 ): Promise<AuthUser> {
   const response = await fetch(`${apiBaseUrl}/api/v1/auth/register`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({
+      email,
+      password,
+      accept_consent: acceptConsent,
+      consent_version: consentVersion,
+    }),
   })
   if (!response.ok) throw new Error(await readError(response))
   return (await response.json()) as AuthUser
@@ -129,6 +142,88 @@ export async function updateProfile(
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+  return (await response.json()) as AuthUser
+}
+
+export async function forgotPassword(email: string): Promise<void> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/password/forgot`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+}
+
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/password/reset`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token, new_password: newPassword }),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/password/change`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+}
+
+export async function resendVerification(): Promise<void> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/email/resend`, {
+    method: 'POST',
+    credentials: 'include',
+  })
+  if (!response.ok) throw new Error(await readError(response))
+}
+
+export async function revokeAllSessions(): Promise<void> {
+  const response = await fetch(
+    `${apiBaseUrl}/api/v1/auth/sessions/revoke-all`,
+    { method: 'POST', credentials: 'include' },
+  )
+  if (!response.ok) throw new Error(await readError(response))
+}
+
+export async function deleteAccount(
+  confirm: string,
+  password?: string,
+): Promise<void> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/account`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirm, password: password || undefined }),
+  })
+  if (!response.ok) throw new Error(await readError(response))
+}
+
+export async function acceptConsent(
+  version: string,
+  accepted: boolean,
+): Promise<AuthUser> {
+  const response = await fetch(`${apiBaseUrl}/api/v1/auth/consent`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ version, accepted }),
   })
   if (!response.ok) throw new Error(await readError(response))
   return (await response.json()) as AuthUser

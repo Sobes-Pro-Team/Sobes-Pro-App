@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../auth/useAuth'
+import { resendVerification } from '../../api/auth'
 import {
   getMyRating,
   setLeagueOptOut,
@@ -67,7 +68,9 @@ export function ProfileHome({
   const [proInterest, setProInterest] = useState<ProInterestSummary | null>(null)
   const [proBusy, setProBusy] = useState(false)
   const [proError, setProError] = useState('')
-  const { saveProfile } = useAuth()
+  const [resendBusy, setResendBusy] = useState(false)
+  const [resendNotice, setResendNotice] = useState('')
+  const { saveProfile, user: authUser } = useAuth()
 
   useEffect(() => {
     let cancelled = false
@@ -139,6 +142,22 @@ export function ProfileHome({
       )
     } finally {
       setProBusy(false)
+    }
+  }
+
+  async function resendEmail() {
+    if (resendBusy) return
+    setResendBusy(true)
+    setResendNotice('')
+    try {
+      await resendVerification()
+      setResendNotice('Письмо отправлено. Проверьте почту.')
+    } catch (error) {
+      setResendNotice(
+        error instanceof Error ? error.message : 'Не удалось отправить письмо',
+      )
+    } finally {
+      setResendBusy(false)
     }
   }
 
@@ -223,6 +242,29 @@ export function ProfileHome({
       </header>
 
       <div className="mx-auto w-full max-w-xl px-4 pt-4 pb-6">
+        {authUser?.has_password && !authUser.email_verified ? (
+          <section className="mb-4 grid gap-2 rounded-2xl border border-[#F0C9A8] bg-[#FFF0E6] p-3.5">
+            <p className="m-0 text-sm font-semibold text-[#8A4B2A]">
+              Подтвердите email
+            </p>
+            <p className="m-0 text-xs leading-relaxed text-[#8A4B2A]">
+              Мы отправили письмо на {authUser.email}. Подтвердите адрес, чтобы
+              защитить аккаунт и получать важные уведомления.
+            </p>
+            <button
+              type="button"
+              disabled={resendBusy}
+              onClick={() => void resendEmail()}
+              className="w-full cursor-pointer rounded-full border border-[#8A4B2A] bg-white py-2.5 text-xs font-semibold text-[#8A4B2A] disabled:opacity-50"
+            >
+              {resendBusy ? 'Отправляю…' : 'Отправить письмо повторно'}
+            </button>
+            {resendNotice ? (
+              <p className="m-0 text-xs text-[#8A4B2A]">{resendNotice}</p>
+            ) : null}
+          </section>
+        ) : null}
+
         <section className="flex items-center gap-3">
           <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-[#1B7F61] text-xl font-bold text-white">
             {user.avatarUrl ? (

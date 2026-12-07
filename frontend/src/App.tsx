@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthProvider } from "./auth/AuthContext";
 import { useAuth } from "./auth/useAuth";
 import { BottomNav } from "./components/BottomNav";
@@ -9,11 +9,25 @@ import { InterviewPage } from "./pages/InterviewPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ProfileLogin } from "./features/profile/ProfileLogin";
 import type { ProfileUser } from "./features/profile/types";
+import { ConsentPage } from "./pages/ConsentPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { RatingPage } from "./pages/RatingPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { ResumePage } from "./pages/ResumePage";
 import { TestsPage } from "./pages/TestsPage";
 import { VoiceProvider } from "./speech/VoiceContext";
+
+function initialNotice(): string {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("email_verified") === "1") return "Email подтверждён.";
+  if (params.get("email_verified") === "0") {
+    return "Не удалось подтвердить email: ссылка недействительна или истекла. Запросите новое письмо в настройках профиля.";
+  }
+  if (params.has("auth_error")) {
+    return "Не удалось войти через Telegram. Попробуйте ещё раз.";
+  }
+  return "";
+}
 
 function AppInner() {
   const { user, status, logout } = useAuth();
@@ -26,6 +40,27 @@ function AppInner() {
   );
   const [newChatNonce, setNewChatNonce] = useState(0);
   const [newResumeNonce, setNewResumeNonce] = useState(0);
+  const [notice, setNotice] = useState(initialNotice);
+  const isResetRoute =
+    window.location.pathname.replace(/\/+$/, "") === "/reset-password";
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("email_verified") || params.has("auth_error")) {
+      params.delete("email_verified");
+      params.delete("auth_error");
+      const query = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}`,
+      );
+    }
+  }, []);
+
+  if (isResetRoute) {
+    return <ResetPasswordPage />;
+  }
 
   const handleChatSelect = (id: string) => {
     setActiveChatId(id);
@@ -60,9 +95,13 @@ function AppInner() {
   if (!user) {
     return (
       <div className="h-full bg-bg">
-        <ProfileLogin />
+        <ProfileLogin notice={notice} />
       </div>
     );
+  }
+
+  if (!demo && !user.consent_accepted) {
+    return <ConsentPage />;
   }
 
   if (user.profile.onboarded !== true) {
@@ -118,6 +157,19 @@ function AppInner() {
         ) : null}
         <main className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain pb-[var(--spacing-nav)]">
           <AccessBanner />
+          {notice ? (
+            <div className="mx-auto mt-3 flex w-[calc(100%-2rem)] max-w-xl items-start gap-3 rounded-2xl bg-[#1B7F61] px-4 py-3 text-sm text-white shadow-sm">
+              <span className="min-w-0 flex-1">{notice}</span>
+              <button
+                type="button"
+                aria-label="Закрыть уведомление"
+                onClick={() => setNotice("")}
+                className="cursor-pointer border-0 bg-transparent p-0 text-lg leading-none text-white/80 hover:text-white"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
           {activePage === "tests" ? <TestsPage /> : null}
           {activePage === "resume" ? (
             <ResumePage

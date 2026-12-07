@@ -14,12 +14,20 @@ async def test_register_login_and_onboarding(db) -> None:
     try:
         registered = await client.post(
             "/api/v1/auth/register",
-            json={"email": "Anna@Mail.ru", "password": "Secret123"},
+            json={
+                "email": "Anna@Mail.ru",
+                "password": "Secret123",
+                "accept_consent": True,
+                "consent_version": "2026-12",
+            },
         )
         assert registered.status_code == 200
         user = registered.json()
         assert user["display_name"] == "anna"
         assert user["profile"].get("onboarded") is not True
+        assert user["email_verified"] is False
+        assert user["has_password"] is True
+        assert user["consent_accepted"] is True
 
         me = await client.get("/api/v1/auth/me")
         assert me.status_code == 200
@@ -55,7 +63,12 @@ async def test_register_login_and_onboarding(db) -> None:
 async def test_register_rejects_duplicate_and_bad_password(db) -> None:
     client = await _client(db)
     try:
-        body = {"email": "duplicate@mail.ru", "password": "Secret123"}
+        body = {
+            "email": "duplicate@mail.ru",
+            "password": "Secret123",
+            "accept_consent": True,
+            "consent_version": "2026-12",
+        }
         assert (await client.post("/api/v1/auth/register", json=body)).status_code == 200
         duplicate = await client.post("/api/v1/auth/register", json=body)
         assert duplicate.status_code == 409
@@ -63,10 +76,27 @@ async def test_register_rejects_duplicate_and_bad_password(db) -> None:
 
         weak = await client.post(
             "/api/v1/auth/register",
-            json={"email": "weak@mail.ru", "password": "password"},
+            json={
+                "email": "weak@mail.ru",
+                "password": "password",
+                "accept_consent": True,
+                "consent_version": "2026-12",
+            },
         )
         assert weak.status_code == 422
         assert weak.json()["detail"]["code"] == "invalid_password"
+
+        no_consent = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "noconsent@mail.ru",
+                "password": "Secret123",
+                "accept_consent": False,
+                "consent_version": "2026-12",
+            },
+        )
+        assert no_consent.status_code == 422
+        assert no_consent.json()["detail"]["code"] == "consent_required"
 
         wrong = await client.post(
             "/api/v1/auth/login",

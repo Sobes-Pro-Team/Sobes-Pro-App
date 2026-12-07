@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/useAuth'
-
-const DIRECTIONS = ['Development', 'QA', 'BA/SA']
-const GRADES = ['Стажёр', 'Junior', 'Middle', 'Senior']
+import { DIRECTIONS, GRADES } from '../features/profile/options'
 
 export function OnboardingPage() {
   const { user, completeOnboarding, logout } = useAuth()

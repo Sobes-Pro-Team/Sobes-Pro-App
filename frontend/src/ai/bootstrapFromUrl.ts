@@ -98,7 +98,7 @@ export function buildSetupLink(input: {
   useHash?: boolean
 }) {
   const origin = input.origin || window.location.origin
-  // GitHub Pages: BASE_URL = /HR-Tech-and-Ed-Tech-Startup/
+  // Учитываем Vite base, если приложение развёрнуто в подпапке.
   const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/')
   const params = new URLSearchParams()
   if (input.gemini) params.set('gemini', input.gemini)

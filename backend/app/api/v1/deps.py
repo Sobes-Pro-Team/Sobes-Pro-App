@@ -47,6 +47,65 @@ async def ai_rate_limit(
         ) from exc
 
 
+async def auth_ip_rate_limit(request: Request) -> None:
+    limiter = getattr(request.app.state, "auth_rate_limiter", None)
+    if limiter is None:
+        return
+    client = request.client.host if request.client else "unknown"
+    try:
+        await limiter.hit(f"auth:{client}")
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "rate_limited",
+                "message": (
+                    "Слишком много попыток. "
+                    f"Повторите через {exc.retry_after} с."
+                ),
+            },
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+
+
+async def auth_forgot_rate_limit(request: Request) -> None:
+    limiter = getattr(request.app.state, "auth_forgot_limiter", None)
+    if limiter is None:
+        return
+    client = request.client.host if request.client else "unknown"
+    try:
+        await limiter.hit(f"forgot:{client}")
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "rate_limited",
+                "message": "Слишком много запросов. Попробуйте позже.",
+            },
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+
+
+async def auth_resend_rate_limit(
+    request: Request,
+    user_id: UUID = Depends(get_current_user_id),
+) -> None:
+    limiter = getattr(request.app.state, "auth_resend_limiter", None)
+    if limiter is None:
+        return
+    try:
+        await limiter.hit(f"resend:{user_id}")
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "rate_limited",
+                "message": "Письмо можно запросить не чаще 3 раз в час.",
+            },
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+
+
 def get_interview_service(
     chat: AiChatService = Depends(get_ai_service),
 ) -> InterviewService:

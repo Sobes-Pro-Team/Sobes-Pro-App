@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     aiai_api_key: str = ""
 
     ai_default_provider: str = "aiai"
-    ai_cors_origins: str = "http://localhost:5273,https://localhost:5273,https://albionvisual.github.io"
+    ai_cors_origins: str = "http://localhost:5273,https://localhost:5273"
     ai_timeout_seconds: float = 120.0
     ai_max_messages: int = 100
     ai_max_message_chars: int = 50_000
@@ -39,6 +39,21 @@ class Settings(BaseSettings):
 
     demo_mode: bool = False
     admin_user_ids: str = ""
+
+    email_backend: str = "console"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_start_tls: bool = True
+    smtp_use_tls: bool = False
+    email_from: str = "no-reply@sobes.pro"
+    email_from_name: str = "Sobes Pro"
+    email_timeout_seconds: float = 10.0
+
+    consent_version: str = "2026-12"
+    privacy_policy_url: str = "/privacy.html"
+    terms_of_service_url: str = "/terms.html"
 
     google_client_id: str = ""
     telegram_client_id: str = ""

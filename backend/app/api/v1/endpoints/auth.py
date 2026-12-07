@@ -4,15 +4,26 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 
+from app.api.v1.deps import (
+    auth_forgot_rate_limit,
+    auth_ip_rate_limit,
+    auth_resend_rate_limit,
+)
 from app.core.config import settings
 from app.core.db.models import User
 from app.modules.auth.deps import get_auth_service, get_current_user
 from app.modules.auth.errors import AuthError
 from app.modules.auth.providers.telegram import TELEGRAM_STATE_COOKIE
 from app.modules.auth.schemas import (
+    ChangePasswordRequest,
+    ConsentRequest,
+    DeleteAccountRequest,
     EmailAuthRequest,
+    EmailRegisterRequest,
+    ForgotPasswordRequest,
     GoogleLoginRequest,
     OnboardingRequest,
+    ResetPasswordRequest,
     UserOut,
 )
 from app.modules.auth.service import AuthService
@@ -36,13 +47,18 @@ async def login_google(
 
 @router.post("/register", response_model=UserOut)
 async def register(
-    payload: EmailAuthRequest,
+    payload: EmailRegisterRequest,
     request: Request,
     response: Response,
+    _rate: None = Depends(auth_ip_rate_limit),
     service: AuthService = Depends(get_auth_service),
 ) -> UserOut:
     user, token = await service.register_email(
-        payload.email, payload.password, request
+        payload.email,
+        payload.password,
+        request,
+        accept_consent=payload.accept_consent,
+        consent_version=payload.consent_version,
     )
     service.set_session_cookie(response, token)
     return await service.user_payload(user)
@@ -53,6 +69,7 @@ async def login(
     payload: EmailAuthRequest,
     request: Request,
     response: Response,
+    _rate: None = Depends(auth_ip_rate_limit),
     service: AuthService = Depends(get_auth_service),
 ) -> UserOut:
     user, token = await service.login_email(
@@ -60,6 +77,103 @@ async def login(
     )
     service.set_session_cookie(response, token)
     return await service.user_payload(user)
+
+
+@router.get("/email/verify")
+async def verify_email(
+    token: str = Query(...),
+    service: AuthService = Depends(get_auth_service),
+) -> RedirectResponse:
+    verified = await service.verify_email(token)
+    suffix = "1" if verified else "0"
+    return RedirectResponse(
+        f"{settings.app_public_url.rstrip('/')}/?email_verified={suffix}"
+    )
+
+
+@router.post("/email/resend", status_code=204)
+async def resend_verification(
+    user: User = Depends(get_current_user),
+    _rate: None = Depends(auth_resend_rate_limit),
+    service: AuthService = Depends(get_auth_service),
+) -> Response:
+    await service.resend_verification(user)
+    return Response(status_code=204)
+
+
+@router.post("/password/forgot", status_code=204)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    _rate: None = Depends(auth_forgot_rate_limit),
+    service: AuthService = Depends(get_auth_service),
+) -> Response:
+    await service.forgot_password(payload.email)
+    return Response(status_code=204)
+
+
+@router.post("/password/reset", status_code=204)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    response: Response,
+    service: AuthService = Depends(get_auth_service),
+) -> Response:
+    await service.reset_password(payload.token, payload.new_password)
+    service.clear_session_cookie(response)
+    response.status_code = 204
+    return response
+
+
+@router.post("/password/change", status_code=204)
+async def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
+) -> Response:
+    await service.change_password(
+        user.id,
+        payload.current_password,
+        payload.new_password,
+        request.cookies.get(settings.session_cookie_name),
+    )
+    return Response(status_code=204)
+
+
+@router.post("/sessions/revoke-all", status_code=204)
+async def revoke_all_sessions(
+    response: Response,
+    user: User = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
+) -> Response:
+    await service.revoke_all_sessions(user.id)
+    service.clear_session_cookie(response)
+    response.status_code = 204
+    return response
+
+
+@router.delete("/account", status_code=204)
+async def delete_account(
+    payload: DeleteAccountRequest,
+    response: Response,
+    user: User = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
+) -> Response:
+    await service.delete_account(user, payload.confirm, payload.password)
+    service.clear_session_cookie(response)
+    response.status_code = 204
+    return response
+
+
+@router.post("/consent", response_model=UserOut)
+async def accept_consent(
+    payload: ConsentRequest,
+    user: User = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
+) -> UserOut:
+    updated = await service.accept_consent(
+        user, payload.version, payload.accepted
+    )
+    return await service.user_payload(updated)
 
 
 @router.post("/onboarding", response_model=UserOut)

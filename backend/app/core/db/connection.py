@@ -31,6 +31,15 @@ class Database:
             kwargs["max_overflow"] = self._settings.database_max_overflow
 
         self._engine = create_async_engine(url, **kwargs)
+        if url.startswith("sqlite"):
+            from sqlalchemy import event
+
+            @event.listens_for(self._engine.sync_engine, "connect")
+            def _enable_foreign_keys(dbapi_connection, _record) -> None:
+                cursor = dbapi_connection.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.close()
+
         self._session_factory = async_sessionmaker(
             self._engine, expire_on_commit=False
         )

@@ -45,6 +45,9 @@ async def lifespan(app: FastAPI):
         settings.ai_rate_limit_requests,
         settings.ai_rate_limit_window_seconds,
     )
+    app.state.auth_rate_limiter = RateLimiter(10, 60)
+    app.state.auth_forgot_limiter = RateLimiter(5, 3600)
+    app.state.auth_resend_limiter = RateLimiter(3, 3600)
     app.state.resume_parse_semaphore = asyncio.Semaphore(
         max(1, settings.resume_parse_concurrency)
     )

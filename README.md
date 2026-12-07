@@ -99,6 +99,13 @@ AI_CORS_ORIGINS=https://app.example.com
 TELEGRAM_REDIRECT_URI=https://app.example.com/api/v1/auth/telegram/callback
 POSTGRES_PASSWORD=<сильный URL-safe пароль>
 SESSION_SECRET=<openssl rand -hex 32>
+EMAIL_BACKEND=smtp
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=<smtp-user>
+SMTP_PASSWORD=<smtp-password>
+EMAIL_FROM=no-reply@example.com
+CONSENT_VERSION=2026-12
 ```
 
 ## GitHub Actions
@@ -123,7 +130,7 @@ SESSION_SECRET=<openssl rand -hex 32>
 https://localhost:5273. `DEMO_MODE=true` автоматически открывает приложение
 под общим гостевым аккаунтом: без логина, с доступным профилем и скрытой
 кнопкой «Выйти». В production `DEMO_MODE=false` по умолчанию — пользователи
-входят через Google/Telegram.
+входят через email/пароль, Google или Telegram.
 
 Если порт 8000 занят:
 
@@ -185,7 +192,7 @@ npm run dev
 
 ## API
 
-- `/api/v1/auth/*` — вход через email/пароль, Google и Telegram, онбординг.
+- `/api/v1/auth/*` — регистрация и вход (email/пароль, Google, Telegram), подтверждение email, сброс/смена пароля, выход со всех устройств, удаление аккаунта, согласие на обработку ПДн и онбординг.
 - `/api/v1/ai/*` — модели и AI-стрим.
 - `/api/v1/interviews/*` — интервью и история чатов.
 - `/api/v1/resumes/*` — загрузка, анализ и история резюме.
@@ -241,5 +248,9 @@ Uvicorn worker; при масштабировании нужен Redis.
 - Баллы за тесты копятся в `rating_events`, агрегат и место в лиге — в `user_ratings`.
 - PostgreSQL подключён, схема управляется Alembic.
 - Авторизация через email/пароль, Google и Telegram, сессия в HttpOnly cookie.
+- Подтверждение email, сброс и смена пароля, выход со всех устройств и удаление аккаунта.
+- Согласие на обработку персональных данных (`ConsentPage`, `CONSENT_VERSION`), документы `frontend/public/privacy.html` и `terms.html`.
+- Экран «Настройки»: направление/грейд, статус email, смена пароля, сессии, удаление аккаунта, документы.
+- В dev письма печатаются в лог (`EMAIL_BACKEND=console`); в production нужен SMTP.
 - Без авторизации приложение показывает только страницу входа.
 - TTS пока использует клиентские ключи.

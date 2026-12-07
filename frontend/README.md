@@ -20,7 +20,6 @@ Dev-сервер работает по HTTPS с самоподписанным �
 ```bash
 npm run dev          # dev-сервер
 npm run build        # production-сборка в dist/
-npm run build:pages  # сборка в ../docs/ для GitHub Pages
 npm run lint         # ESLint
 ```
 

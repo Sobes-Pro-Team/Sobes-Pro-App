@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
+  acceptConsent as acceptConsentRequest,
   completeOnboarding as completeOnboardingRequest,
   getMe,
   loginWithEmail as loginEmailRequest,
@@ -91,9 +92,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const registerWithEmail = useCallback(
-    async (email: string, password: string) => {
+    async (
+      email: string,
+      password: string,
+      acceptConsent: boolean,
+      consentVersion: string,
+    ) => {
       try {
-        const next = await registerEmailRequest(email, password)
+        const next = await registerEmailRequest(
+          email,
+          password,
+          acceptConsent,
+          consentVersion,
+        )
         setUser(next)
         setStatus('authenticated')
         setError('')
@@ -108,6 +119,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [],
   )
+
+  const acceptConsent = useCallback(async (version: string) => {
+    const next = await acceptConsentRequest(version, true)
+    setUser(next)
+    setStatus('authenticated')
+    setError('')
+  }, [])
 
   const completeOnboarding = useCallback(async (payload: OnboardingPayload) => {
     const next = await completeOnboardingRequest(payload)
@@ -144,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loginWithEmail,
         registerWithEmail,
         completeOnboarding,
+        acceptConsent,
         logout,
         saveProfile,
         refresh,

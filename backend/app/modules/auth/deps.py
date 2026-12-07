@@ -8,6 +8,7 @@ from app.core.db.models import User
 from app.modules.auth.demo import DEMO_USER_ID, ensure_demo_user
 from app.modules.auth.repository import AuthRepository
 from app.modules.auth.service import AuthService
+from app.modules.email.factory import get_email_sender
 
 
 def get_auth_repository() -> AuthRepository:
@@ -22,6 +23,7 @@ def get_auth_service(
         settings,
         getattr(request.app.state, "http", None),
         repository,
+        get_email_sender(settings),
     )
 
 

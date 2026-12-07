@@ -9,8 +9,14 @@ export type AuthContextValue = {
   error: string
   loginWithGoogle: (credential: string) => Promise<void>
   loginWithEmail: (email: string, password: string) => Promise<void>
-  registerWithEmail: (email: string, password: string) => Promise<void>
+  registerWithEmail: (
+    email: string,
+    password: string,
+    acceptConsent: boolean,
+    consentVersion: string,
+  ) => Promise<void>
   completeOnboarding: (payload: OnboardingPayload) => Promise<void>
+  acceptConsent: (version: string) => Promise<void>
   logout: () => Promise<void>
   saveProfile: (payload: ProfileUpdate) => Promise<void>
   refresh: () => Promise<void>

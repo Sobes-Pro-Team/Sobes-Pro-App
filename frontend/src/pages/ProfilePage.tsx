@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { AboutPage } from '../features/profile/AboutPage'
 import { ApiKeysPanel } from '../features/profile/ApiKeysPanel'
 import { LeagueSettings } from '../features/profile/LeagueSettings'
 import { ProfileHome } from '../features/profile/ProfileHome'
 import { ProfileLogin } from '../features/profile/ProfileLogin'
-import { ProfilePlaceholder } from '../features/profile/ProfilePlaceholder'
+import { ProfileSettings } from '../features/profile/ProfileSettings'
 import { ProPlaceholder } from '../features/profile/ProPlaceholder'
 import type { ProfileUser } from '../features/profile/types'
 
@@ -26,11 +27,11 @@ export function ProfilePage({ user, demo = false, onGoRating, onLogout }: Props)
 	const back = () => setView('home')
 
 	if (view === 'settings') {
-		return <ProfilePlaceholder title="Настройки" onBack={back} />
+		return <ProfileSettings onBack={back} />
 	}
 
 	if (view === 'about') {
-		return <ProfilePlaceholder title="About" onBack={back} />
+		return <AboutPage onBack={back} />
 	}
 
 	if (view === 'keys') {
