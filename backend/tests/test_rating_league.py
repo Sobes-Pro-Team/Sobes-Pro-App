@@ -115,8 +115,14 @@ async def test_group_is_capped_at_20(client, db) -> None:
     assert groups == 2
 
 
-async def test_opt_out_hides_league(client) -> None:
+async def test_opt_out_hides_league(client, db) -> None:
+    await client.get("/api/v1/rating/league")
     await client.patch("/api/v1/rating/opt-out", json={"opt_out": True})
+    async with db.session() as session:
+        member = await session.scalar(
+            select(LeagueMember).where(LeagueMember.user_id == TEST_USER_ID)
+        )
+    assert member is None
     payload = (await client.get("/api/v1/rating/league")).json()
     assert payload["opt_out"] is True
     assert payload["me"] is None
@@ -125,6 +131,50 @@ async def test_opt_out_hides_league(client) -> None:
     payload = (await client.get("/api/v1/rating/league")).json()
     assert payload["opt_out"] is False
     assert payload["me"]["rank"] == 1
+
+
+async def test_promotion_requires_fifty_points(client, db) -> None:
+    async with db.session() as session:
+        rivals = [await _rival(session, f"low-{index}") for index in range(5)]
+    await _previous_group(
+        db,
+        [(await _user(db, TEST_USER_ID), 49)]
+        + [(user, 40 - index * 5) for index, user in enumerate(rivals)],
+        "silver",
+    )
+
+    payload = (await client.get("/api/v1/rating/league")).json()
+    assert payload["league"]["code"] == "silver"
+    assert payload["intro"] is None
+
+
+async def test_bronze_does_not_demote(client, db) -> None:
+    async with db.session() as session:
+        rivals = [await _rival(session, f"top-{index}") for index in range(5)]
+    await _previous_group(
+        db,
+        [(await _user(db, TEST_USER_ID), 5)]
+        + [(user, 100 - index * 5) for index, user in enumerate(rivals)],
+        "bronze",
+    )
+
+    payload = (await client.get("/api/v1/rating/league")).json()
+    assert payload["league"]["code"] == "bronze"
+    assert payload["intro"] is None
+
+
+async def test_diamond_does_not_promote(client, db) -> None:
+    async with db.session() as session:
+        rival = await _rival(session, "diamond-rival")
+    await _previous_group(
+        db,
+        [(await _user(db, TEST_USER_ID), 100), (rival, 50)],
+        "diamond",
+    )
+
+    payload = (await client.get("/api/v1/rating/league")).json()
+    assert payload["league"]["code"] == "diamond"
+    assert payload["intro"] is None
 
 
 async def _user(db, user_id: UUID) -> User:

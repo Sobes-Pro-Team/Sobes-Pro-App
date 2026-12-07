@@ -7,7 +7,7 @@ async def test_catalog_and_attempt_lifecycle(client) -> None:
     assert {"python", "java", "cpp"} <= slugs
     assert {"c", "csharp", "javascript", "rust", "go"} <= slugs
 
-    assert all(item["tests_count"] == 5 for item in payload)
+    assert all(item["tests_count"] == 30 for item in payload)
 
     stats = await client.get("/api/v1/tests/stats")
     assert stats.status_code == 200

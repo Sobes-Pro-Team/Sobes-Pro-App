@@ -174,7 +174,7 @@ export function TestsPage() {
         <div className="grid gap-4">
           <RatingChips rating={rating} />
 
-          <div className="grid min-h-[calc(100dvh-var(--spacing-nav)-2rem)] content-between gap-6 rounded-3xl bg-[#70BFA1] p-5 text-white shadow-lg sm:min-h-[560px] sm:p-6">
+          <div className="grid min-h-[520px] content-between gap-6 rounded-3xl bg-[#70BFA1] p-5 text-white shadow-lg sm:min-h-[560px] sm:p-6">
             <div className="grid gap-4">
               <div className="grid gap-1">
                 <span className="text-xs font-medium tracking-wide opacity-80">
@@ -209,7 +209,7 @@ export function TestsPage() {
                 <span className="text-sm font-semibold opacity-90">
                   Выбери язык
                 </span>
-                <div className="grid gap-2.5">
+                <div className="grid max-h-[clamp(160px,28dvh,300px)] gap-2.5 overflow-y-auto overscroll-contain pr-1">
                   {languages.map((lang) => {
                     const active = selectedLanguage === lang.slug;
                     const subtitle = lang.attempts_count

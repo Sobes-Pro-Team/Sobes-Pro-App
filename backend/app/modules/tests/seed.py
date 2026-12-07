@@ -3,7 +3,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 
 from app.core.db.connection import Database, database
 from app.core.db.models import (
@@ -41,51 +41,90 @@ async def seed_test_catalog(database: Database, *, reset: bool = False) -> None:
             await session.execute(delete(TestSet))
             await session.execute(delete(TestLanguage))
 
-        existing = await session.scalar(
-            select(func.count()).select_from(TestLanguage)
-        )
-        if existing:
-            return
-
         payload = json.loads(DATA_FILE.read_text(encoding="utf-8"))
         for language_index, language_data in enumerate(payload["languages"]):
-            language = TestLanguage(
-                slug=language_data["slug"],
-                title=language_data["title"],
-                icon=language_data.get("icon", ""),
-                position=language_index,
+            language = await session.scalar(
+                select(TestLanguage).where(
+                    TestLanguage.slug == language_data["slug"]
+                )
             )
-            session.add(language)
+            if language is None:
+                language = TestLanguage(slug=language_data["slug"])
+                session.add(language)
+            language.title = language_data["title"]
+            language.icon = language_data.get("icon", "")
+            language.position = language_index
             await session.flush()
 
-            for set_index, set_data in enumerate(language_data["test_sets"]):
-                difficulty = set_data.get("difficulty") or (
-                    ("easy", "easy", "medium", "medium", "hard")[
-                        min(set_index, 4)
-                    ]
+            existing_sets = (
+                await session.scalars(
+                    select(TestSet)
+                    .where(TestSet.language_id == language.id)
+                    .order_by(TestSet.position)
                 )
-                test_set = TestSet(
-                    language_id=language.id,
-                    title=set_data.get("title") or f"Тест {set_index + 1}",
-                    difficulty=difficulty,
-                    position=set_index,
-                )
-                session.add(test_set)
-                await session.flush()
+            ).all()
+            sets_by_position = {item.position: item for item in existing_sets}
 
+            for set_index, set_data in enumerate(language_data["test_sets"]):
+                test_set = sets_by_position.get(set_index)
+                if test_set is None:
+                    difficulty = set_data.get("difficulty") or _difficulty_for(
+                        set_index
+                    )
+                    test_set = TestSet(
+                        language_id=language.id,
+                        title=set_data.get("title") or f"Тест {set_index + 1}",
+                        difficulty=difficulty,
+                        position=set_index,
+                    )
+                    session.add(test_set)
+                    await session.flush()
+                else:
+                    test_set.title = set_data.get("title") or test_set.title
+
+                questions = (
+                    await session.scalars(
+                        select(TestQuestion)
+                        .where(TestQuestion.test_set_id == test_set.id)
+                        .order_by(TestQuestion.position)
+                    )
+                ).all()
+                questions_by_position = {
+                    item.position: item for item in questions
+                }
                 for question_index, question_data in enumerate(
                     set_data["questions"]
                 ):
-                    session.add(
-                        TestQuestion(
+                    question = questions_by_position.get(question_index)
+                    if question is None:
+                        question = TestQuestion(
                             test_set_id=test_set.id,
-                            text=question_data["question"],
-                            options=question_data["options"],
-                            correct_index=int(question_data["correct_index"]),
-                            explanation=question_data.get("explanation"),
                             position=question_index,
                         )
-                    )
+                        session.add(question)
+                    text = question_data["question"]
+                    options = question_data["options"]
+                    correct_index = int(question_data["correct_index"])
+                    explanation = question_data.get("explanation")
+                    if (
+                        question.text != text
+                        or list(question.options or []) != options
+                        or question.correct_index != correct_index
+                        or question.explanation != explanation
+                    ):
+                        question.text = text
+                        question.options = options
+                        question.correct_index = correct_index
+                        question.explanation = explanation
+
+
+def _difficulty_for(set_index: int) -> str:
+    if set_index < 10:
+        return "easy"
+    if set_index < 20:
+        return "medium"
+    return "hard"
+
 
 
 async def _main() -> None:

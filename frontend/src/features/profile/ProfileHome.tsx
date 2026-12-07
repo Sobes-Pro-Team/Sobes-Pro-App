@@ -30,7 +30,7 @@ type Props = {
 }
 
 const menuItemClass =
-  'w-full rounded-xl border-0 bg-transparent px-3 py-2 text-left text-sm font-medium text-ink hover:bg-[#f5f3ef] cursor-pointer'
+  'flex w-full items-center gap-2 rounded-xl border-0 bg-transparent px-3 py-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-[#D5EEE3] cursor-pointer'
 
 function pointsLabel(value: number): string {
   return `${pluralize(value, 'балл', 'балла', 'баллов')} всего`
@@ -157,19 +157,34 @@ export function ProfileHome({
         <button
           type="button"
           aria-label="Меню профиля"
-          className="grid h-10 w-10 place-items-center rounded-xl border border-[#b6b3ad] bg-[#f5f3ef] text-2xl leading-none text-ink transition-colors hover:bg-[#ede9e2] cursor-pointer shadow-sm"
+          aria-expanded={menuOpen}
+          className={`grid h-10 w-10 place-items-center rounded-full border-0 transition-all duration-200 ${
+            menuOpen
+              ? 'bg-[#D5EEE3] text-[#1B7F61] shadow-inner'
+              : 'bg-[#F3F0EA] text-[#5F5854] hover:bg-[#D5EEE3] hover:text-[#1B7F61]'
+          } cursor-pointer`}
           onClick={() => setMenuOpen((value) => !value)}
         >
-          ⋮
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="5" r="1.8" />
+            <circle cx="12" cy="12" r="1.8" />
+            <circle cx="12" cy="19" r="1.8" />
+          </svg>
         </button>
 
         {menuOpen ? (
-          <div className="absolute right-3 top-full z-20 mt-1 grid w-52 gap-1 rounded-2xl border border-[#e5e2dc] bg-white p-1.5 shadow-lg">
+          <div className="absolute right-3 top-full z-20 mt-2 grid w-56 gap-1 rounded-2xl border border-[#EBE7DF] bg-white p-2 shadow-[0_14px_34px_rgba(26,26,26,0.14)]">
             <button
               type="button"
               className={menuItemClass}
               onClick={() => choose(onOpenSettings)}
             >
+              <span aria-hidden>⚙️</span>
               Настройки
             </button>
             <button
@@ -177,6 +192,7 @@ export function ProfileHome({
               className={menuItemClass}
               onClick={() => choose(onOpenAbout)}
             >
+              <span aria-hidden>ℹ️</span>
               About
             </button>
             <button
@@ -184,8 +200,10 @@ export function ProfileHome({
               className={menuItemClass}
               onClick={() => choose(onOpenKeys)}
             >
+              <span aria-hidden>🔑</span>
               Настройка ключей
             </button>
+            <div className="my-1 h-px bg-[#EBE7DF]" />
             {isDemo ? (
               <div className="px-3 py-2 text-xs text-muted">
                 Демо-режим · без выхода
@@ -193,9 +211,10 @@ export function ProfileHome({
             ) : (
               <button
                 type="button"
-                className={`${menuItemClass} text-[#FE502D]`}
+                className={`${menuItemClass} text-[#D92D20] hover:bg-[#FDECEA]`}
                 onClick={() => choose(onLogout)}
               >
+                <span aria-hidden>↪</span>
                 Выйти
               </button>
             )}
@@ -338,7 +357,7 @@ export function ProfileHome({
           <h3 className="m-0 text-sm font-bold text-ink">
             Прогресс по языкам
           </h3>
-          <div className="mt-2 grid gap-2">
+          <div className="mt-2 grid max-h-[240px] gap-2 overflow-y-auto pr-1">
             {languages.map((language) => {
               const percent =
                 language.best_total > 0

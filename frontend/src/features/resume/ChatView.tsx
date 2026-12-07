@@ -6,7 +6,6 @@ import { ChatMessageList } from "./ChatMessageList";
 import { Composer } from "../interview/Composer";
 // import { FeedbackActions } from '../interview/FeedbackActions'
 import { ResumeStartGrid } from "./ResumeStartGrid";
-import { resumePresets } from "./presets";
 import type { ResumeMode, ResumePhase } from "./useResumeSession";
 
 type Props = {
@@ -46,8 +45,7 @@ export function ChatView({
   onStartCheck,
   onSend,
 }: Props) {
-  const [presetText, setPresetText] = useState<string>("");
-  const [presetId, setPresetId] = useState<string | null>(null);
+  const [draftText, setDraftText] = useState<string>("");
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
   const [fileError, setFileError] = useState("");
   const [extracting, setExtracting] = useState(false);
@@ -63,8 +61,7 @@ export function ChatView({
     setFileInfo(null);
     try {
       const extracted = await extractResume(file);
-      setPresetText(extracted.text);
-      setPresetId(null);
+      setDraftText(extracted.text);
       setFileInfo({
         filename: extracted.filename,
         sourceType: extracted.source_type,
@@ -97,11 +94,6 @@ export function ChatView({
     if (busy) stopAll();
   }, [busy, stopAll]);
 
-  const choosePreset = (id: string, text: string) => {
-    setPresetId(id);
-    setPresetText(text);
-  };
-
   const handleSubmit = (text: string) => {
     if (isIdle) {
       const source = fileInfo
@@ -111,6 +103,7 @@ export function ChatView({
           }
         : undefined;
       onStartCheck(text, source);
+      setDraftText("");
       setFileInfo(null);
       setFileError("");
     } else {
@@ -145,7 +138,7 @@ export function ChatView({
           {isIdle && (
             <div className="flex flex-col gap-2">
               <span className="text-sm font-normal text-gray-500 text-left">
-                Загрузите своё или попробуйте готовое резюме
+                Загрузите своё резюме или вставьте текст
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -163,21 +156,6 @@ export function ChatView({
                 >
                   {extracting ? "Извлекаю текст…" : "Загрузить PDF/DOCX"}
                 </button>
-
-                {resumePresets.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => choosePreset(preset.id, preset.text)}
-                    className={`shrink-0 px-3 py-2 border border-[#b6b3ad] rounded-2xl text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                      presetId === preset.id
-                        ? "bg-[#98D2B9] text-gray-900"
-                        : "bg-[#f5f3ef] text-gray-800 hover:bg-[#ede9e2]"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
               </div>
 
               {fileInfo ? (
@@ -195,7 +173,7 @@ export function ChatView({
           )}
           <Composer
             disabled={busy || extracting}
-            value={presetText}
+            value={draftText}
             onSend={handleSubmit}
             textPlaceholder={extracting ? "Извлекаю текст…" : "Отправьте резюме"}
           />

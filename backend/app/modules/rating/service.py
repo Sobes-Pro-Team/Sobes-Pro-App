@@ -95,11 +95,18 @@ class LeagueService:
         async with self.db.session() as session:
             state = await self._state(session, user_id)
             state.opt_out = opt_out
-            if not opt_out:
-                now = datetime.now(timezone.utc)
-                await self._finalize_before(session, week_start_for(now), now)
+            now = datetime.now(timezone.utc)
+            week_start = week_start_for(now)
+            if opt_out:
+                member = await self.repo.get_member(
+                    session, user_id, week_start
+                )
+                if member is not None:
+                    await session.delete(member)
+            else:
+                await self._finalize_before(session, week_start, now)
                 await self._ensure_member(
-                    session, user_id, state.league, week_start_for(now)
+                    session, user_id, state.league, week_start
                 )
 
     async def _overview(
@@ -278,16 +285,19 @@ class LeagueService:
         now: datetime,
     ) -> None:
         rows = await self.repo.list_members_with_totals(session, group.id)
-        count = len(rows)
+        active: list[tuple[LeagueMember, int, UserLeagueState]] = []
+        for member, total in rows:
+            state = await self._state(session, member.user_id)
+            if state.opt_out:
+                member.outcome = "opted_out"
+                member.final_rank = None
+                continue
+            active.append((member, total, state))
+        count = len(active)
         promote_count = min(scoring.PROMOTION_ZONE, count)
         demote_count = min(scoring.DEMOTION_ZONE, max(0, count - 5))
         base = scoring.league_by_code(group.league)
-        for index, (member, _total) in enumerate(rows, start=1):
-            state = await self._state(session, member.user_id)
-            member.final_rank = index
-            if state.opt_out:
-                member.outcome = "opted_out"
-                continue
+        for index, (member, _total, state) in enumerate(active, start=1):
             outcome = "stayed"
             new_league = base
             if (
